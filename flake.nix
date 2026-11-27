@@ -62,6 +62,10 @@
     };
     llm-agents.url = "github:numtide/llm-agents.nix";
     mac-app-util.url = "github:hraban/mac-app-util";
+    mcp-servers-nix = {
+      url = "github:natsukium/mcp-servers-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nh.url = "github:nix-community/nh";
     niri.url = "github:sodiboo/niri-flake";
     nix-amd-ai.url = "github:noamsto/nix-amd-ai";

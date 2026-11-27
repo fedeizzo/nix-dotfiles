@@ -19,6 +19,9 @@
           host = mkOption { type = types.str; default = "localhost"; };
           port = mkOption { type = types.int; };
           path = mkOption { type = types.str; default = ""; };
+          # route only <host><pathPrefix>/... to this service and strip the prefix
+          # before forwarding, so several services can share one hostname
+          pathPrefix = mkOption { type = types.nullOr types.str; default = null; };
           isExposed = mkOption { type = types.bool; default = false; };
           # extra full hostnames (outside fedeizzo.dev) routed to this service
           extraHosts = mkOption { type = types.listOf types.str; default = [ ]; };

@@ -78,6 +78,7 @@ in
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-models
       inputs.self.modules.nixos.logrotate
+      inputs.self.modules.nixos.mcp
       # inputs.self.modules.nixos.n8n
       # inputs.self.modules.nixos.neo4j
       inputs.self.modules.nixos.net-worth

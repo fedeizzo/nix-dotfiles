@@ -3,25 +3,41 @@
     let
 
       authHandlers = {
-        proxy = { middlewares = [ "authentik" ]; };
-        none = { };
+        proxy = [ "authentik" ];
+        none = [ ];
       };
+
+      stripPrefixName = service: "${service.name}-strip-prefix";
 
       routersGenerator = services: builtins.listToAttrs
         (map
           (service:
+            let
+              hostRule = lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.hosts;
+            in
             {
               inherit (service) name;
               value = {
                 entryPoints = [ (if service.isExposed then "websecure" else "wgsecure") ];
-                rule = lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.hosts;
+                # trailing slash so a prefix like /git does not also match /github/...
+                rule = if service.pathPrefix == null then hostRule else "(${hostRule}) && PathPrefix(`${service.pathPrefix}/`)";
                 service = service.name;
                 priority = 10;
                 # middlewares = lib.lists.optional (service.subdomain != "auth") "authentik";
-              } // authHandlers."${service.authType}";
+                middlewares = authHandlers."${service.authType}"
+                  ++ lib.optional (service.pathPrefix != null) (stripPrefixName service);
+              };
             }
           )
           services);
+
+      stripPrefixMiddlewaresGenerator = services: builtins.listToAttrs
+        (map
+          (service: {
+            name = stripPrefixName service;
+            value.stripPrefix.prefixes = [ service.pathPrefix ];
+          })
+          (builtins.filter (service: service.pathPrefix != null) services));
 
       servicesGenerator = services: builtins.listToAttrs
         (map
@@ -60,7 +76,8 @@
       notExposedServices = groupedServices."" or [ ];
 
       # dns-updater only manages the fedeizzo.dev zone
-      defaultHosts = services: lib.concatStringsSep " " (map (s: s.defaultHost) (builtins.filter (s: s.useDefaultDomain) services));
+      # unique: services sharing a host through pathPrefix need a single record
+      defaultHosts = services: lib.concatStringsSep " " (lib.unique (map (s: s.defaultHost) (builtins.filter (s: s.useDefaultDomain) services)));
       exposedDomains = defaultHosts exposedServices;
       notExposedDomains = defaultHosts notExposedServices;
 
@@ -253,7 +270,7 @@
                 ];
               };
             };
-          };
+          } // stripPrefixMiddlewaresGenerator reverseProxiedServices;
           routers = {
             authForwarder = {
               entryPoints = [ "websecure" ];

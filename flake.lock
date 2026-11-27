@@ -1088,6 +1088,26 @@
         "type": "github"
       }
     },
+    "mcp-servers-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795764302,
+        "narHash": "sha256-dBQMVmxVRE9aV+HBY12Qt0ECsFN6zGMjzDWqPD9vunQ=",
+        "owner": "natsukium",
+        "repo": "mcp-servers-nix",
+        "rev": "50ec11f47d74c0630a62ea546f1e5e16f57341e7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "natsukium",
+        "repo": "mcp-servers-nix",
+        "type": "github"
+      }
+    },
     "nh": {
       "inputs": {
         "nixpkgs": "nixpkgs_15"
@@ -2073,6 +2093,7 @@
         "lfm3-gufo-extension": "lfm3-gufo-extension",
         "llm-agents": "llm-agents",
         "mac-app-util": "mac-app-util",
+        "mcp-servers-nix": "mcp-servers-nix",
         "nh": "nh",
         "niri": "niri",
         "nix-amd-ai": "nix-amd-ai",
