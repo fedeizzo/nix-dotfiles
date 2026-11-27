@@ -70,7 +70,7 @@
       };
     in
     {
-      services.gufo-model-sync.models = [ "qwen27-q4" ];
+      services.gufo-model-sync.models = [ "qwen27-q4" "inkling-2-mini" ];
       services.llama-swap.settings.models."qwen3.8-27b" = {
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${gufoQwen27}";
