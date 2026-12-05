@@ -18,5 +18,25 @@
       ];
       timeouts.responseHeader = 600; # cold start of a 27B model
     };
+
+    # kronos runs the same shared llama-swap module as forge, so the same models,
+    # reachable as `kronos/<model>`.
+    services.llama-swap.settings.peers.kronos = {
+      proxy = "http://192.168.1.90:11435";
+      models = [
+        "qwen3.8-27b"
+        "qwen-flash"
+        "lfm3-1.7b"
+        "lfm3-vl"
+        "lfm3-audio-asr"
+        "lfm3-audio-tts"
+        "lfm3-1.7b-gpu"
+        "lfm3-vl-gpu"
+        "lfm3-audio-asr-gpu"
+        "lfm3-audio-tts-gpu"
+        "d1"
+      ];
+      timeouts.responseHeader = 600; # cold start of a 27B model
+    };
   };
 }

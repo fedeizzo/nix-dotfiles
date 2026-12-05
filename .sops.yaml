@@ -10,3 +10,7 @@ creation_rules:
     key_groups:
     - age:
       - *homelab
+  - path_regex: .*kronos-secrets.*$
+    key_groups:
+    - age:
+      - *homelab

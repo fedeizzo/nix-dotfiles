@@ -41,6 +41,20 @@
             TERM = "xterm-256color";
           };
         };
+        kronos = {
+          Hostname = "kronos";
+          User = "root";
+          SetEnv = {
+            TERM = "xterm-256color";
+          };
+        };
+        titan = {
+          Hostname = "kronos";
+          User = "titan";
+          SetEnv = {
+            TERM = "xterm-256color";
+          };
+        };
         pikvm = {
           Hostname = "kvm.lan";
           User = "root";

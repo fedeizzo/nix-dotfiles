@@ -1,5 +1,5 @@
-# Framework Desktop (AMD Ryzen AI Max+ 395 "Strix Halo", 128 GB unified memory).
-# Shared by every host built on this board: homelab, forge.
+# AMD Ryzen AI Max "Strix Halo" boards (Framework Desktop 128 GB, GMKtec EVO-X5 Pro 192 GB).
+# Shared by every host built on this board: homelab, forge, kronos (GMKtec EVO-X5 Pro).
 {
   flake-file.inputs.nixos-hardware.url = "github:NixOS/nixos-hardware/master";
   flake-file.inputs.nix-amd-ai.url = "github:noamsto/nix-amd-ai";
@@ -7,6 +7,29 @@
   flake.modules.nixos.strix-halo = { inputs, pkgs, lib, config, pkgs-unstable, ... }: {
     imports = [
       inputs.nixos-hardware.nixosModules.framework-desktop-amd-ai-max-300-series
+
+      # GPU share of the unified memory, per host (boards ship with 128 or 192 GB).
+      ({ config, lib, ... }:
+        let
+          gib = config.fi.strix-halo.gpuMemoryGiB;
+          mib = gib * 1024;
+        in
+        {
+          options.fi.strix-halo.gpuMemoryGiB = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 124;
+            description = ''
+              Unified memory the iGPU may use, in GiB. Sets `amdgpu.gttsize` (MiB)
+              and `ttm.pages_limit` (4 KiB pages) to the same size. Leave at least
+              4 GiB of the RAM the OS sees for the OS itself.
+            '';
+          };
+
+          config.boot.kernelParams = [
+            "amdgpu.gttsize=${toString mib}" # Caps GPU unified memory
+            "ttm.pages_limit=${toString (mib * 256)}" # Caps pinned memory; 256 × 4 KiB pages per MiB
+          ];
+        })
     ];
 
     nixpkgs.config = {
@@ -31,10 +54,8 @@
       kernelModules = [ "kvm-amd" ];
       kernelParams = [
         "nohibernate"
-        # Caps pinned memory to 124 GiB; 32505856 × 4 KiB = 126976 MiB = 124 GiB
-        # Reserving a minimum of 4 GiB for the OS (max 124 GiB for iGPU)
-        "amdgpu.gttsize=126976" # Caps GPU unified memory to 124 GiB; 126976 MiB ÷ 1024 = 124 GiB
-        "ttm.pages_limit=32505856" # Caps pinned memory to 124 GiB; 32505856 × 4 KiB = 126976 MiB = 124 GiB
+        # amdgpu.gttsize / ttm.pages_limit come from fi.strix-halo.gpuMemoryGiB
+        # (default 124 GiB: 126976 MiB, 32505856 × 4 KiB pages; leaves 4 GiB for the OS on 128 GB boards).
         # "amd_iommu=off" # Disables IOMMU for lower latency
         "amd_iommu=on" # Required for XDNA / NPU SVA binding, required for NPU
         "iommu=pt"     # Passthrough mode for better performance, required for NPU

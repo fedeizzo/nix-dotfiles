@@ -65,6 +65,12 @@
             category = "📡 Remote administration";
           }
           {
+            help = "⏳ Deploy the configuration to the kronos server over SSH.";
+            name = "deploy-kronos";
+            command = "deploy --skip-checks .#kronos";
+            category = "📡 Remote administration";
+          }
+          {
             help = "👢 Deploy the homelab configuration and activate it on the next boot.";
             name = "deploy-homelab-boot";
             command = "deploy --skip-checks --boot .#homelab";

@@ -7,6 +7,7 @@
       extraHosts = ''
         192.168.7.1 homelab
         192.168.1.89 forge
+        192.168.1.90 kronos
       '';
     };
   };

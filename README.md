@@ -146,7 +146,49 @@ Drop `--extra-files` when the host has no age key.
 | `--disk-encryption-keys <remote> <local>` | Copies the local passphrase file to `<remote>` on the target, where disko reads it. It isn't written to the installed system |
 | `--extra-files <dir>` | Copies `<dir>` into the root of the installed system (here: the sops key into the `/var/lib/sops` subvolume) |
 
-The closure is built on the local machine and copied to the target (`--build-on remote` builds on the target instead).
+By default the closure is built on the local machine and copied to the target.
+
+##### Building on the target
+When the target is much more powerful than the installing machine (a Strix Halo node installed from a laptop, like kronos), add `--build-on remote`. The local machine then only evaluates the flake, and the target builds the closure in the installer's RAM-backed store.
+
+```sh
+nix run github:nix-community/nixos-anywhere -- \
+  --flake .#<host> \
+  --build-on remote \
+  --phases disko,install \
+  --disk-encryption-keys /tmp/<host>-luks.key ~/<host>-luks.key \
+  --extra-files ~/<host>-extra \
+  root@<ip>
+```
+
+The installer's Nix needs two changes first, or the build fails or skips the binary caches. Both live only in the ISO's RAM and are gone on reboot:
+
+- Paths copied from the local machine (flake sources, local `.nix` files) are unsigned, and the installer has `require-sigs = true`, so they are rejected with `lacks a signature by a trusted key`. The `ssh-ng` connection doesn't pass root's trust through.
+- The installer only knows `cache.nixos.org`. The caches in `nix.settings` (`modules/system/nix/nix.n.nix`, gufo in `llama-swap.n.nix`) apply to installed systems, not to the ISO, so everything else is rebuilt from source.
+
+```sh
+ssh root@<ip> 'cp --remove-destination "$(readlink -f /etc/nix/nix.conf)" /etc/nix/nix.conf \
+  && sed -i "s/^require-sigs = true/require-sigs = false/" /etc/nix/nix.conf \
+  && cat >> /etc/nix/nix.conf <<EOF
+extra-substituters = https://nix-community.cachix.org https://cache.numtide.com https://gufo.cachix.org https://nix-amd-ai.cachix.org
+extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= gufo.cachix.org-1:rfZe3n4lHINgyoACKzs5EthIZmBNvEyCCtufUpth0PE= nix-amd-ai.cachix.org-1:F4OU4vw/lV2oiG6SBHZ+nqjl4EFJuqI4X9A7pvaBmhQ=
+EOF
+systemctl restart nix-daemon'
+```
+
+Even with the caches, the ROCm variants (`rocmSupport = true` on Strix Halo hosts) are in no public cache and are built on the target: a few hundred derivations for kronos.
+
+##### Notes on binary caches
+- **Where caches are configured:** `modules/system/nix/nix.n.nix` sets `substituters` for every NixOS host (nix-community, cache.nixos.org, numtide). `llama-swap.n.nix` adds gufo. nix-amd-ai and vicinae are only in the darwin `nix-core.d.nix`, so NixOS hosts don't use them. None of these reach the installer ISO, which only has `cache.nixos.org` until you add the others as above.
+- **What the kronos install (2026-12-05) pulled:** numtide 1357 paths, cache.nixos.org 332, gufo 55, nix-community 8, and 448 derivations built on the target. Without the extra caches the target built from source everything cache.nixos.org lacks (559+ derivations, still running when stopped).
+- **Why ROCm is never cached:** `strix-halo.n.nix` sets `nixpkgs.config.rocmSupport = true` globally. That changes the derivation hashes of ROCm and everything built against it, so cache.nixos.org (built with the default config) never has them. homelab, forge and kronos each rebuild the same ROCm closure.
+- **Possible fix:** serve one Strix Halo host's store to the others (for example `harmonia` on homelab or forge), or push to a private cachix, and add it as a substituter in `nix.n.nix` and in the installer step above. See `modules/hosts/forge/forge-ideas.md` §3 "Shared builds and cache".
+
+The trade-off: the remote build runs after disko, so a build error shows up only once the disk is already erased. Evaluation errors still stop the install before anything is touched. Skip the local `nix build` step for this path, and fix and re-run nixos-anywhere if the build fails.
+
+| Flag | Purpose |
+|------|---------|
+| `--build-on remote` | Builds on the target instead of the local machine. Needs enough RAM on the target for the build, since the installer's `/nix/store` is an overlay on a tmpfs sized to half the RAM |
 
 #### 4. Enroll the TPM and reboot
 Without enrollment, the LUKS passphrase is asked on the console (PiKVM) at every boot:
