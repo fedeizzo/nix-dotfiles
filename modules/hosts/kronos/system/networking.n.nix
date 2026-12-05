@@ -2,7 +2,7 @@
   # Wi-Fi only: the static address lives on a declarative NetworkManager profile.
   # The PSK comes from sops (wifi-kronos-secrets.env, `WIFI_PSK=...`) and is substituted
   # into the profile by NetworkManager-ensure-profiles at boot.
-  flake.modules.nixos.kronos = { config, ... }:
+  flake.modules.nixos.kronos = { config, pkgs, ... }:
     let
       wifi = "wlp99s0";
     in
@@ -10,6 +10,32 @@
       sops.secrets.wifi-env = {
         sopsFile = ./wifi-kronos-secrets.env;
         format = "dotenv";
+      };
+
+      # When association times out, NetworkManager asks for new secrets; with no secret
+      # agent on a headless box that fails and blocks autoconnect for the profile until
+      # someone brings it up by hand (2026-12-05: offline from 12:33 to 15:15 after a
+      # reboot). Bring the profile back up whenever the interface isn't connected.
+      systemd.services.wifi-watchdog = {
+        description = "Reconnect ${wifi} when NetworkManager has given up";
+        after = [ "NetworkManager.service" ];
+        serviceConfig.Type = "oneshot";
+        path = [ pkgs.networkmanager ];
+        script = ''
+          state=$(nmcli -g GENERAL.STATE device show ${wifi} || true)
+          # Only act when idle-disconnected (30); leave connecting (40-90) and connected (100) alone.
+          case "$state" in
+            30*) echo "${wifi} state: $state, bringing microwave5 up"
+                 nmcli connection up id microwave5 ifname ${wifi} || true ;;
+          esac
+        '';
+      };
+      systemd.timers.wifi-watchdog = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = "3min";
+          OnUnitActiveSec = "1min";
+        };
       };
 
       networking = {
@@ -24,6 +50,8 @@
                 type = "wifi";
                 interface-name = wifi;
                 autoconnect = true;
+                # Never stop retrying (the default gives up after 4 failures).
+                autoconnect-retries = 0;
               };
               wifi = {
                 mode = "infrastructure";
