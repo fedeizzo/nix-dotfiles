@@ -35,6 +35,7 @@
           nix-index
           profile-personal
           pi
+          collie
           ssh-agent
         ];
         home = {
@@ -43,6 +44,13 @@
           username = username;
         };
         programs.home-manager.enable = true;
+
+        # Proxied by homelab's traefik (see the kronos firewall rule).
+        fi.collie = {
+          enable = true;
+          publicHost = "colliek.fedeizzo.dev";
+          bindHost = "192.168.1.90";
+        };
 
         xdg.configFile."nixpkgs/config.nix".text = ''
           {

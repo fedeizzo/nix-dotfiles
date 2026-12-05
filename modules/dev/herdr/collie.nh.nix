@@ -1,4 +1,4 @@
-# Collie: web bridge for Herdr-core, served on homelab (collie) and forge (collief).
+# Collie: web bridge for Herdr-core, served on homelab (collie), forge (collief) and kronos (colliek).
 # Traefik on homelab is the single entry point for both.
 {
   flake-file.inputs.collie = {
@@ -18,6 +18,14 @@
         name = "collief";
         dashboardIcon = "collie";
         host = "192.168.1.89"; # forge
+        port = 8787;
+        dashboardSection = "Tools";
+        authType = "none";
+      }
+      {
+        name = "colliek";
+        dashboardIcon = "collie";
+        host = "192.168.1.90"; # kronos
         port = 8787;
         dashboardSection = "Tools";
         authType = "none";
