@@ -25,9 +25,10 @@ weights span both machines (for example, big MoE models at Q4). Ethernet is the 
 two machines directly over USB4 (thunderbolt-net, ~40 Gbps) and configure that link in a dedicated
 feature module.
 
-## 3. Shared builds and cache
-- Each host is a `nix.buildMachines` entry for the other (`nix.distributedBuilds = true`).
-- One host serves its store to the other with `harmonia`, so ROCm/llama.cpp builds happen once.
+## 3. Shared builds and cache (done)
+Done in `modules/system/nix/shared-builds.n.nix`: homelab, forge and kronos each serve their store with
+harmonia on port 5000 (firewalled to the peers) and substitute from each other first. Distributed builds
+were left out: the cache already avoids rebuilding the same derivation on every host.
 
 ## 4. Backup and failover between the two
 - homelab restic (or `btrfs send` snapshots) also targets forge: a fast local copy besides Backblaze B2.
