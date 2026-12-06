@@ -69,6 +69,7 @@ in
       inputs.self.modules.nixos.fusion
       inputs.self.modules.nixos.garmindb
       inputs.self.modules.nixos.gatus
+      inputs.self.modules.nixos.headscale
       inputs.self.modules.nixos.glance
       inputs.self.modules.nixos.grafana
       inputs.self.modules.nixos.hass
