@@ -14,3 +14,8 @@ creation_rules:
     key_groups:
     - age:
       - *homelab
+  # Shared by the server hosts (homelab, forge, kronos), which all use homelab's age key.
+  - path_regex: .*servers-secrets.*$
+    key_groups:
+    - age:
+      - *homelab

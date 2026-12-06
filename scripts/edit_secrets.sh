@@ -61,8 +61,8 @@ encrypt_file() {
 get_key_id() {
     local file="$1"
 
-    # kronos shares homelab's age key.
-    if [[ "$file" == *"homelab"* || "$file" == *"kronos"* ]]; then
+    # forge and kronos share homelab's age key; servers-secrets is shared by all three.
+    if [[ "$file" == *"homelab"* || "$file" == *"kronos"* || "$file" == *"servers"* ]]; then
         echo "sops-age-keys-homelab"
     elif [[ "$file" == *"xps"* ]]; then
         echo "sops-age-keys-xps-9510"

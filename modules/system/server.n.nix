@@ -1,6 +1,6 @@
 # Headless server baseline: root access, hardened sshd, CLI tools, nix housekeeping.
 {
-  flake.modules.nixos.server = { pkgs, ... }: {
+  flake.modules.nixos.server = { pkgs, config, ... }: {
     documentation.nixos.enable = false;
 
     nix = {
@@ -16,11 +16,21 @@
       '';
     };
 
+    # Passwords (and hashedPasswordFile) apply on every switch, not only at user creation.
+    users.mutableUsers = false;
+
     users.users.root = {
-      hashedPassword = "$y$j9T$tH3Iu/T7QJDOwQY4H/.vR1$Ub3s.9LSZrJ8BBZU1Rn00pbZufmwO2mit4LBVCCbf7A";
+      # yescrypt hash (`mkpasswd -m yescrypt`), shared by every server host.
+      hashedPasswordFile = config.sops.secrets.root-password.path;
       openssh.authorizedKeys.keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj7IsDH+Zjvb8wx22OkYxFtS6u4CssIkFQ3S8xtCVkz federico@fedeizzo.dev"
       ];
+    };
+
+    sops.secrets.root-password = {
+      sopsFile = ./user/root-password-servers-secrets.yaml;
+      key = "root-password";
+      neededForUsers = true;
     };
 
     services.openssh = {

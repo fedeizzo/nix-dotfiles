@@ -14,6 +14,9 @@
     };
 
     nix = {
+      # Flakes only: no legacy `nixos` channel for root. NIX_PATH still points at the
+      # flake's nixpkgs via nixpkgs.flake.setNixPath, so `nix-shell -p` keeps working.
+      channel.enable = false;
       settings = {
         trusted-users = [ "root" "nixremote" "@wheel" ];
         auto-optimise-store = true;
