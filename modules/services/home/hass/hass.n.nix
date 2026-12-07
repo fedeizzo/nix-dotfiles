@@ -185,6 +185,10 @@
               friendly_name = "Hue White Ambiance GU10 Bulb 3";
               description = "Philips Hue White Ambiance GU10 with Bluetooth";
             };
+            "0xe8f60afffe616044" = {
+              friendly_name = "Power coord homelab";
+              description = "Shelly Power Strip 4 Gen4";
+            };
           };
         };
       };
