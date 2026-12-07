@@ -11,9 +11,10 @@
   flake.modules.nixos.tailscale-server = {
     services.tailscale = {
       enable = true;
-      # Resolve peers by MagicDNS name (forge.ts.fedeizzo.dev, ...). Without systemd-resolved,
-      # tailscaled registers 100.100.100.100 via resolvconf and forwards other names upstream.
-      extraSetFlags = [ "--accept-dns=true" ];
+      # No tailnet DNS: tailscaled would register 100.100.100.100 via resolvconf as the *only*
+      # nameserver, making all DNS depend on it. Peer names (<host>.ts.fedeizzo.dev) come from
+      # extraHosts in modules/system/networking/networking.n.nix instead.
+      extraSetFlags = [ "--accept-dns=false" ];
       # Direct connections between nodes instead of going through a relay.
       openFirewall = true;
     };
