@@ -1,6 +1,12 @@
 {
   flake.modules.nixos.homelab = { pkgs, ... }: {
-    time.hardwareClockInLocalTime = true;
+    # RTC in local time is never written back by timesyncd, so it drifted to
+    # 2025-01-01; the boot-time jump made seerr replay ~2 years of cron jobs
+    time.hardwareClockInLocalTime = false;
+
+    # provide a real time-sync.target: reached only once NTP has synced
+    systemd.additionalUpstreamSystemUnits = [ "systemd-time-wait-sync.service" ];
+    systemd.services.systemd-time-wait-sync.wantedBy = [ "sysinit.target" ];
 
     nixpkgs.config.permittedInsecurePackages = [
       "aspnetcore-runtime-6.0.36"

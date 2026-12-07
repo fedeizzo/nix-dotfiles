@@ -62,6 +62,11 @@
     };
     systemd.services.sonarr.serviceConfig.ProtectHome = lib.mkForce false;
     systemd.services.radarr.serviceConfig.ProtectHome = lib.mkForce false;
+    # seerr's scheduler replays every missed run after a forward clock jump
+    systemd.services.seerr = {
+      wants = [ "time-sync.target" ];
+      after = [ "time-sync.target" ];
+    };
 
     nixpkgs.overlays = with pkgs; [
       (
