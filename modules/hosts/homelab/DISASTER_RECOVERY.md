@@ -318,6 +318,38 @@ journalctl -u traefik -f
 
 ---
 
+## Server Not on the Tailnet (Headscale)
+
+**Symptoms:**
+
+- A server (homelab, forge, kronos) is missing or offline in `headscale nodes list`
+- `tailscale status` on the server says `Logged out` / `NeedsLogin`
+- Typical after a reinstall, or if `/persist/var/lib/tailscale` was lost
+
+Servers join manually once (no auth key is kept in the repo); the node key is persisted.
+
+**Recovery:**
+
+```bash
+# 1. On the server: join, then open the printed URL and log in through Authentik
+tailscale up --login-server=https://headscale.fedeizzo.dev --accept-dns=false
+
+# 2. On homelab: find the new node's ID and move it from your user to tag:server
+headscale nodes list
+headscale nodes tag -i <id> -t tag:server
+
+# 3. On homelab: remove the old node entry, if any
+headscale nodes delete --identifier <old-id>
+```
+
+Without the tag the server still works, but it counts as one of your personal devices: the
+`tag:server` ACL rules don't apply to it.
+
+If homelab itself was reinstalled, restore `/persist/var/lib/headscale` from backup first:
+it holds the Headscale database and server keys. Without it every device must log in again.
+
+---
+
 ## InfluxDB Data Corruption
 
 **Symptoms:**
