@@ -36,7 +36,8 @@ until the last phase, so every phase can be deployed on its own.
   - Clients need routes: Android by default, Linux `--accept-routes`.
   - `fi.services.groups` = the groups a service is shared with; a new set of groups needs a new
     entry in `fi.tailnet.audiences` (assertion). Friends: `fi.tailnet.groups`.
-- Server-to-server links (llama-swap peers, collie, restic, harmonia) use MagicDNS names over the
+- Server-to-server links (llama-swap peers, collie, restic, harmonia) use `<host>.ts.fedeizzo.dev`
+  names (from `/etc/hosts`, no node accepts tailnet DNS) over the
   tailnet. The ACL keeps today's access: only `tag:homelab` reaches the auth-less services on
   forge/kronos; harmonia is open between all `tag:server` nodes.
 - The existing hosted Tailscale tailnet stays as an out-of-band rescue path to the PiKVM. Devices
@@ -56,9 +57,9 @@ until the last phase, so every phase can be deployed on its own.
    - Laptop and phone keep the hosted account as a second login and switch to it with
      `tailscale switch` only when homelab is down. Headscale is their default.
    - Hosted tailnet ACL: owner-only.
-2. Resolved: servers reach each other by MagicDNS name (`<host>.ts.fedeizzo.dev`), so no tailnet
-   IP is written anywhere. Only servers accept tailnet DNS (`--accept-dns=true` in the
-   `tailscale-server` module); clients keep `--accept-dns=false`.
+2. Resolved: servers reach each other as `<host>.ts.fedeizzo.dev`, mapped to tailnet IPs in
+   `/etc/hosts` (`modules/system/networking/networking.n.nix`). No node accepts tailnet DNS, so
+   no host's DNS depends on tailscaled.
 
 ## Phase 1: Headscale on homelab (done)
 
@@ -107,7 +108,7 @@ until the last phase, so every phase can be deployed on its own.
     `networking.firewall.interfaces.tailscale0.allowedTCPPorts`; point homelab's llama-swap peers
     (`modules/hosts/homelab/system/llama-swap.n.nix`) and collie (`modules/dev/herdr/collie.nh.nix`)
     over the tailnet (addressing decided in step 2). This closes `forge-ideas.md` item 7.
-19. Harmonia (`modules/system/nix/shared-builds.n.nix`) moved to the tailnet too (MagicDNS names).
+19. Harmonia (`modules/system/nix/shared-builds.n.nix`) moved to the tailnet too (`<host>.ts.fedeizzo.dev` names).
 20. Check every internal service from the phone and a laptop over the tailnet.
 
 ## Phase 5: retire `wg0` (done)
@@ -124,7 +125,5 @@ until the last phase, so every phase can be deployed on its own.
 
 ## Phase 6: hardening and extras
 
-24. Traefik rate-limit middleware on the Headscale router; follow Headscale releases.
 25. Gatus checks: Headscale up, each server's tailnet IP reachable.
 26. Optional: Headscale's embedded DERP on homelab (needs UDP 3478 forwarded on the router).
-27. Update `modules/hosts/forge/forge-ideas.md` items 4 (network map) and 7 (collie hardening).

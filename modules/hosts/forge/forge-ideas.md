@@ -25,33 +25,20 @@ weights span both machines (for example, big MoE models at Q4). Ethernet is the 
 two machines directly over USB4 (thunderbolt-net, ~40 Gbps) and configure that link in a dedicated
 feature module.
 
-## 3. Shared builds and cache (done)
-Done in `modules/system/nix/shared-builds.n.nix`: homelab, forge and kronos each serve their store with
-harmonia on port 5000 (firewalled to the peers) and substitute from each other first. Distributed builds
-were left out: the cache already avoids rebuilding the same derivation on every host.
-
-## 4. Backup and failover between the two
+## 3. Backup and failover between the two
 - homelab restic (or `btrfs send` snapshots) also targets forge: a fast local copy besides Backblaze B2.
 - A second blocky instance on forge keeps DNS up while homelab reboots.
 - Each host's gatus monitors the other.
 
-## 5. One network map
-- Give forge a WireGuard peer (`192.168.7.x`) so it's reachable from the laptops.
+## 4. One network map
 - Add `topology.self` for forge in nix-topology.
 
-## 6. Boot hardening (TPM)
+## 5. Boot hardening (TPM)
 LUKS is unlocked by the TPM, bound to PCR 7. While Secure Boot is off, PCR 7 doesn't distinguish this
 system from any other OS booted on the machine, so TPM unlock gives little protection against someone
 with physical access. Next step: lanzaboote (Secure Boot), then re-enroll bound to PCR 7 (+ 11 / signed
 PCR policy). The PiKVM covers passphrase entry when the TPM refuses.
 
-## 7. BIOS
+## 6. BIOS
 Set the iGPU UMA frame buffer to the minimum (as on homelab). The kernel's `amdgpu.gttsize` already
 lets the GPU use up to 124 GiB dynamically; a 64 GB carve-out only hides that memory from the OS.
-
-## 8. Harden collie on forge
-collie (`collief.fedeizzo.dev`) listens on forge's LAN address, and only homelab is allowed through the
-firewall. It has no auth of its own, so anything on the LAN that spoofs homelab's IP can reach it.
-- Set `COLLIE_TOKEN` (from sops) so the bridge itself checks requests.
-- Or keep collie on loopback and have homelab reach it over an SSH tunnel (`ssh -L 8787:localhost:8787 forge`
-  as a systemd service), then drop the firewall rule.
