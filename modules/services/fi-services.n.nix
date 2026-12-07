@@ -39,6 +39,9 @@
             default = lib.optional config.useDefaultDomain config.defaultHost ++ config.extraHosts;
           };
           authType = mkOption { type = (types.enum [ "proxy" "none" ]); default = "none"; };
+          # Headscale tailnet groups (besides the owner) allowed to use this non-exposed service
+          # over the tailnet. Drives both the Headscale grants and tailnet-authz.
+          groups = mkOption { type = types.listOf types.str; default = [ ]; };
           dashboardSection = mkOption { type = types.str; };
           dashboardIcon = mkOption { type = types.str; default = "${config.name}"; };
           shouldMonitorUptime = mkOption { type = types.bool; default = true; };

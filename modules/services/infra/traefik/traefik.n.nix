@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.traefik = { config, lib, pkgs, ... }:
+  flake.modules.nixos.traefik = { config, lib, pkgs, inputs, ... }:
     let
 
       authHandlers = {
@@ -68,6 +68,41 @@
         })
         (builtins.filter (service: service.authType == "proxy" && service.extraHosts != [ ]) services));
 
+      # ── Tailnet entrypoint ────────────────────────────────────────────────────
+      # Every non-exposed service also gets a router on the `tailnet` entrypoint (homelab's
+      # tailnet IP), guarded by its own tailnet-authz check with the service name fixed in the
+      # URL: the checker never parses the Host header. Who may use what is decided by the
+      # Headscale grants (headscale.n.nix), generated from fi.services.
+      tailnetAuthzName = service: "tailnet-authz-${service.name}";
+
+      tailnetAuthzMiddlewaresGenerator = services: builtins.listToAttrs (map
+        (service: {
+          name = tailnetAuthzName service;
+          value.forwardAuth.address =
+            "http://127.0.0.1:${toString config.fi.tailnetAuthz.port}/check?svc=${service.name}";
+        })
+        services);
+
+      tailnetRoutersGenerator = services: lib.mapAttrs'
+        (name: router: lib.nameValuePair "${name}-tailnet" (router // {
+          entryPoints = [ "tailnet" ];
+          middlewares = [ (tailnetAuthzName (lib.findFirst (s: s.name == name) null services)) ] ++ router.middlewares;
+        }))
+        (routersGenerator services);
+
+      # Authentik forward-auth callback (/outpost.goauthentik.io/) on the tailnet entrypoint: the
+      # websecure-only authForwarder doesn't cover it. One per proxy-auth service, behind that
+      # service's own check.
+      tailnetOutpostRoutersGenerator = services: builtins.listToAttrs (map
+        (service: lib.nameValuePair "${service.name}-outpost-tailnet" {
+          entryPoints = [ "tailnet" ];
+          rule = "(${lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.hosts}) && PathPrefix(`/outpost.goauthentik.io/`)";
+          service = "authentik";
+          priority = 150;
+          middlewares = [ (tailnetAuthzName service) ];
+        })
+        (builtins.filter (service: service.authType == "proxy") services));
+
       reverseProxiedServices = builtins.filter (service: service.shouldBehindReverseProxy) config.fi.services;
 
       groupedServices = builtins.groupBy (service: toString service.isExposed) reverseProxiedServices;
@@ -89,6 +124,8 @@
         meta.mainProgram = "dns-updater";
       };
     in {
+      imports = [ inputs.self.modules.nixos.tailnet-authz ];
+
       environment.systemPackages = [ dns-updater ];
 
       systemd.services.dns-updater = {
@@ -197,6 +234,23 @@
               middlewares = [ "secHeaders@file" ];
             };
           };
+          # Tailnet clients: 443 arriving on tailscale0 is redirected here (nat PREROUTING, keeps
+          # the client source IP). 8443 itself is refused on every other interface. No dependency
+          # on homelab's tailnet IP, so Traefik never fails to bind when tailscale is down.
+          tailnet = {
+            address = ":8443";
+            # No forwardedHeaders.trustedIPs: Traefik overwrites X-Forwarded-For with the real
+            # peer, which tailnet-authz relies on.
+            http = {
+              tls = {
+                certResolver = "leresolver";
+                domains = [
+                  { main = "fedeizzo.dev"; sans = [ "*.fedeizzo.dev" ]; }
+                ];
+              };
+              middlewares = [ "secHeaders@file" ];
+            };
+          };
           # localhostonly = {
           #   address = "127.0.0.1:34486"; # allow only localhost to reach this entrypoint
           #   http = {
@@ -270,7 +324,8 @@
                 ];
               };
             };
-          } // stripPrefixMiddlewaresGenerator reverseProxiedServices;
+          } // stripPrefixMiddlewaresGenerator reverseProxiedServices
+          // tailnetAuthzMiddlewaresGenerator notExposedServices;
           routers = {
             authForwarder = {
               entryPoints = [ "websecure" ];
@@ -285,7 +340,9 @@
               middlewares = [ ];
             };
           } // (routersGenerator reverseProxiedServices)
-          // (outpostRoutersGenerator reverseProxiedServices);
+          // (outpostRoutersGenerator reverseProxiedServices)
+          // (tailnetRoutersGenerator notExposedServices)
+          // (tailnetOutpostRoutersGenerator notExposedServices);
           services = {
             llm-provider = {
               loadBalancer = { servers = [{ url = "http://192.168.1.67:9999"; }]; };
@@ -295,7 +352,71 @@
       };
     };
 
-    systemd.services.traefik.serviceConfig.SupplementaryGroups = [ "nextcloud" ];
+    systemd.services.traefik = {
+      serviceConfig = {
+        SupplementaryGroups = [ "nextcloud" ];
+        RestartSec = "2s";
+      };
+      # Upstream: 5 starts per 24h, after which Traefik stays down for a day.
+      startLimitIntervalSec = lib.mkForce 300;
+      startLimitBurst = lib.mkForce 10;
+    };
+
+    # Tailnet entrypoint: redirect 443 → 8443 only for traffic arriving on tailscale0, and refuse
+    # 8443 from any other interface (lo, eth0, wg0, ...). Inserted first in nixos-fw, ahead of
+    # trustedInterfaces. Untagged tailnet clients without a grant never reach 443 (Headscale ACL);
+    # the rest are checked per service by tailnet-authz.
+    networking.firewall = {
+      interfaces.tailscale0.allowedTCPPorts = [ 8443 ];
+      # Redirect is IPv4 only: internal names are published as A records (dns-updater).
+      extraCommands = ''
+        iptables -t nat -D PREROUTING -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443 2>/dev/null || true
+        iptables -t nat -I PREROUTING 1 -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443
+        iptables -I nixos-fw 1 -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse
+        ip6tables -I nixos-fw 1 -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse
+      '';
+      extraStopCommands = ''
+        iptables -t nat -D PREROUTING -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443 2>/dev/null || true
+        iptables -D nixos-fw -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse 2>/dev/null || true
+        ip6tables -D nixos-fw -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse 2>/dev/null || true
+      '';
+    };
+
+    assertions =
+      let
+        routers = config.services.traefik.dynamicConfigOptions.http.routers;
+        tailnetNames = map (s: s.name) notExposedServices;
+        # A router without entryPoints would attach to every entrypoint, tailnet included.
+        noEntryPoints = lib.attrNames (lib.filterAttrs (_: r: (r.entryPoints or [ ]) == [ ]) routers);
+        # Each tailnet router must carry the check of its own service: <svc>-tailnet or
+        # <svc>-outpost-tailnet → tailnet-authz-<svc>.
+        routerSvc = name: lib.removeSuffix "-outpost" (lib.removeSuffix "-tailnet" name);
+        unguarded = lib.attrNames (lib.filterAttrs
+          (name: r: builtins.elem "tailnet" (r.entryPoints or [ ]) && !(
+            lib.hasSuffix "-tailnet" name
+            && builtins.elem (routerSvc name) tailnetNames
+            && builtins.elem "tailnet-authz-${routerSvc name}" (r.middlewares or [ ])
+          ))
+          routers);
+        badNames = builtins.filter
+          (n: builtins.match "[a-z0-9][a-z0-9-]{0,62}" n == null
+            || lib.hasSuffix "-tailnet" n || lib.hasSuffix "-outpost" n)
+          tailnetNames;
+      in
+      [
+        {
+          assertion = noEntryPoints == [ ];
+          message = "traefik: routers without explicit entryPoints (they would also attach to the tailnet entrypoint): ${toString noEntryPoints}";
+        }
+        {
+          assertion = unguarded == [ ];
+          message = "traefik: tailnet routers without their own tailnet-authz check: ${toString unguarded}";
+        }
+        {
+          assertion = badNames == [ ];
+          message = "traefik: service names unusable as tailnet-authz svc or clashing with generated router names: ${toString badNames}";
+        }
+      ];
 
     users.users.traefik = {
       uid = 990;
