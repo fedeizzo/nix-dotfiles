@@ -19,7 +19,7 @@
     };
 
     forge = {
-      hostname = "192.168.1.89";
+      hostname = "forge";
       sshUser = "root";
       sshOpts = [ ];
       magicRollback = true;
@@ -34,7 +34,7 @@
     };
 
     kronos = {
-      hostname = "192.168.1.90";
+      hostname = "kronos";
       sshUser = "root";
       sshOpts = [ ];
       magicRollback = true;

@@ -349,6 +349,9 @@ headscale nodes tag -i <id> -t tag:server,tag:homelab      # homelab
 getent hosts forge.ts.fedeizzo.dev kronos.ts.fedeizzo.dev
 ```
 
+A re-registered node may get a new tailnet IP: update `extraHosts` in
+`modules/system/networking/networking.n.nix` (deploy-rs and ssh use those names).
+
 Untagged, a server can't reach or be reached by the other servers: the ACL only allows
 `tag:homelab` → `tag:server` and harmonia between `tag:server` nodes.
 
