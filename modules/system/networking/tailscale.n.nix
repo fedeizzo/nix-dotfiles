@@ -9,6 +9,8 @@
         "--operator=${username}"
         # Tailnet MagicDNS is for servers only; this device keeps its own DNS.
         "--accept-dns=false"
+        # Internal services live on homelab's audience IPs, advertised as a subnet route.
+        "--accept-routes"
       ];
     };
 

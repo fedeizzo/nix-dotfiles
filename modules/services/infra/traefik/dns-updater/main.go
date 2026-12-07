@@ -32,7 +32,7 @@ func main() {
 	flag.StringVar(&cfg.APITokenPath, "token-path", "", "Path to CF API Token")
 	flag.StringVar(&cfg.ZoneIDPath, "zone-id-path", "", "Path to Zone ID")
 	flag.StringVar(&cfg.ExposedSubdomains, "exposed", "", "Space-separated exposed subdomains")
-	flag.StringVar(&cfg.InternalSubdomains, "internal", "", "Space-separated internal subdomains")
+	flag.StringVar(&cfg.InternalSubdomains, "internal", "", "Space-separated internal subdomains, each optionally as subdomain=ip (default ip: 192.168.7.1)")
 	flag.Parse()
 
 	apiToken := readSecret(cfg.APITokenPath)
@@ -70,12 +70,20 @@ func main() {
 	}
 
 	// Update Internal Records
-	for sub := range strings.FieldsSeq(cfg.InternalSubdomains) {
+	for entry := range strings.FieldsSeq(cfg.InternalSubdomains) {
+		sub, ip, found := strings.Cut(entry, "=")
+		if !found {
+			ip = cfg.InternalIP
+		}
+		if net.ParseIP(ip) == nil {
+			log.Printf("[%s] invalid IP %q, skipping.", sub, ip)
+			continue
+		}
 		fqdn := getFQDN(sub, cfg.Domain)
-		if shouldUpdate(fqdn, cfg.InternalIP) {
-			updateCloudflare(ctx, api, rc, sub, cfg.InternalIP)
+		if shouldUpdate(fqdn, ip) {
+			updateCloudflare(ctx, api, rc, sub, ip)
 		} else {
-			log.Printf("[%s] DNS already matches %s, skipping.", fqdn, cfg.InternalIP)
+			log.Printf("[%s] DNS already matches %s, skipping.", fqdn, ip)
 		}
 	}
 }

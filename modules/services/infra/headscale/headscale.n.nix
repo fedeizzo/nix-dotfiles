@@ -12,26 +12,11 @@
       # Authentik group of the owner (admin); its members may log in to Headscale.
       ownerAuthentikGroup = "homelab";
 
-      # Tailnet groups for other people, keyed by their Authentik group name (members of that
-      # group may log in to Headscale). Headscale doesn't read OIDC groups, so the members are
-      # listed here too, by Authentik username. Services join a group with fi.services.groups.
-      #   media = [ "alice" "bob" ];
-      # Revoking someone: allowed_groups is only checked at login, so removing them from the
-      # Authentik group is not enough. Remove them here (deploy) AND delete their nodes on
-      # homelab: `headscale nodes list --user <name>`, `headscale nodes delete -i <id>`.
-      tailnetGroups = { };
-
-      # Non-exposed services behind Traefik: reachable over the tailnet entrypoint, each guarded
-      # by tailnet-authz (traefik.n.nix), which reads the capability granted below.
-      tailnetServices = builtins.filter (s: s.shouldBehindReverseProxy && !s.isExposed) config.fi.services;
-      servicesOf = group: map (s: s.name) (builtins.filter (s: builtins.elem group s.groups) tailnetServices);
-      svcCap = config.fi.tailnetAuthz.capability;
-
-      # Access to homelab's Traefik (tailnet entrypoint) plus the list of services allowed there.
-      serviceGrants = src: svcs: lib.optionals (svcs != [ ]) [
-        { inherit src; dst = [ "tag:homelab" ]; ip = [ "tcp:443" ]; }
-        { inherit src; dst = [ "tag:homelab" ]; app.${svcCap} = [ { svc = svcs; } ]; }
-      ];
+      # Tailnet groups and audience IPs come from tailnet-access.n.nix (fi.tailnet).
+      tailnet = config.fi.tailnet;
+      # Audience IPs a group belongs to: those whose key lists it.
+      audienceIpsOf = group: lib.mapAttrsToList (_: ip: "${ip}/32")
+        (lib.filterAttrs (key: _: builtins.elem group (lib.splitString "+" key)) tailnet.audiences);
 
       # Default deny: only the grants below are allowed.
       # Tags: every server has tag:server; homelab also has tag:homelab.
@@ -43,7 +28,9 @@
           "tag:server" = [ ];
           "tag:homelab" = [ ];
         };
-        groups = lib.mapAttrs' (g: members: lib.nameValuePair "group:${g}" (map (u: "${u}@") members)) tailnetGroups;
+        groups = lib.mapAttrs' (g: members: lib.nameValuePair "group:${g}" (map (u: "${u}@") members)) tailnet.groups;
+        # homelab's advertised audience subnet is approved without manual steps.
+        autoApprovers.routes.${tailnet.prefix} = [ "tag:homelab" ];
         grants = [
           # Owner devices among themselves.
           { src = [ owner ]; dst = [ owner ]; ip = [ "*" ]; }
@@ -54,9 +41,12 @@
           # Shared nix cache (harmonia) between all servers.
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:5000" ]; }
         ]
-        # Owner: every tailnet service. Groups: only the services listing them.
-        ++ serviceGrants [ owner ] (map (s: s.name) tailnetServices)
-        ++ lib.concatLists (lib.mapAttrsToList (g: _: serviceGrants [ "group:${g}" ] (servicesOf g)) tailnetGroups);
+        # Internal services (Traefik on the audience IPs): owner → every audience, each group →
+        # the audiences it belongs to. Only tcp:443.
+        ++ [{ src = [ owner ]; dst = map (ip: "${ip}/32") (lib.attrValues tailnet.audiences); ip = [ "tcp:443" ]; }]
+        ++ lib.concatLists (lib.mapAttrsToList
+          (g: _: lib.optional (audienceIpsOf g != [ ]) { src = [ "group:${g}" ]; dst = audienceIpsOf g; ip = [ "tcp:443" ]; })
+          tailnet.groups);
       };
     in
     {
@@ -87,7 +77,7 @@
             client_secret_path = config.sops.secrets.headscale-oidc-client-secret.path;
             pkce.enabled = true;
             # Second check after the Authentik application binding: only these Authentik groups.
-            allowed_groups = [ ownerAuthentikGroup ] ++ lib.attrNames tailnetGroups;
+            allowed_groups = [ ownerAuthentikGroup ] ++ lib.attrNames tailnet.groups;
           };
 
           policy = {
@@ -100,17 +90,6 @@
         };
       };
 
-      assertions = [
-        {
-          assertion = lib.all (s: lib.all (g: builtins.hasAttr g tailnetGroups) s.groups) config.fi.services;
-          message = "headscale: fi.services.groups references groups missing from tailnetGroups";
-        }
-        {
-          # Only non-exposed services are served on the tailnet entrypoint; groups elsewhere do nothing.
-          assertion = lib.all (s: s.groups == [ ] || (s.shouldBehindReverseProxy && !s.isExposed)) config.fi.services;
-          message = "headscale: fi.services.groups set on a service that isn't served on the tailnet entrypoint";
-        }
-      ];
 
       # Public surface: only what clients need. The REST admin API (/api) and its docs (/swagger)
       # are answered 403 by Traefik; the local `headscale` CLI uses the unix socket instead.

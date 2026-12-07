@@ -9,6 +9,15 @@
 
       stripPrefixName = service: "${service.name}-strip-prefix";
 
+      # Non-exposed services: wgsecure (wg0, until it's retired) plus the tailnet entrypoint of
+      # their audience (tailnet-access.n.nix).
+      tailnet = config.fi.tailnet;
+      # Missing audience: placeholder, reported by the tailnet-access assertions.
+      audienceEntryPoint = service: tailnet.entrypointOf.${tailnet.serviceIp.${service.name}} or "tailnet-missing-audience";
+      entryPointsOf = service:
+        if service.isExposed then [ "websecure" ] else [ "wgsecure" (audienceEntryPoint service) ];
+      ownerEntryPoint = tailnet.entrypointOf.${tailnet.audiences.""};
+
       routersGenerator = services: builtins.listToAttrs
         (map
           (service:
@@ -18,7 +27,7 @@
             {
               inherit (service) name;
               value = {
-                entryPoints = [ (if service.isExposed then "websecure" else "wgsecure") ];
+                entryPoints = entryPointsOf service;
                 # trailing slash so a prefix like /git does not also match /github/...
                 rule = if service.pathPrefix == null then hostRule else "(${hostRule}) && PathPrefix(`${service.pathPrefix}/`)";
                 service = service.name;
@@ -60,48 +69,13 @@
         (service: {
           name = "${service.name}-outpost";
           value = {
-            entryPoints = [ (if service.isExposed then "websecure" else "wgsecure") ];
+            entryPoints = entryPointsOf service;
             rule = "(${lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.extraHosts}) && PathPrefix(`/outpost.goauthentik.io/`)";
             service = "authentik";
             priority = 150;
           };
         })
         (builtins.filter (service: service.authType == "proxy" && service.extraHosts != [ ]) services));
-
-      # ── Tailnet entrypoint ────────────────────────────────────────────────────
-      # Every non-exposed service also gets a router on the `tailnet` entrypoint (homelab's
-      # tailnet IP), guarded by its own tailnet-authz check with the service name fixed in the
-      # URL: the checker never parses the Host header. Who may use what is decided by the
-      # Headscale grants (headscale.n.nix), generated from fi.services.
-      tailnetAuthzName = service: "tailnet-authz-${service.name}";
-
-      tailnetAuthzMiddlewaresGenerator = services: builtins.listToAttrs (map
-        (service: {
-          name = tailnetAuthzName service;
-          value.forwardAuth.address =
-            "http://127.0.0.1:${toString config.fi.tailnetAuthz.port}/check?svc=${service.name}";
-        })
-        services);
-
-      tailnetRoutersGenerator = services: lib.mapAttrs'
-        (name: router: lib.nameValuePair "${name}-tailnet" (router // {
-          entryPoints = [ "tailnet" ];
-          middlewares = [ (tailnetAuthzName (lib.findFirst (s: s.name == name) null services)) ] ++ router.middlewares;
-        }))
-        (routersGenerator services);
-
-      # Authentik forward-auth callback (/outpost.goauthentik.io/) on the tailnet entrypoint: the
-      # websecure-only authForwarder doesn't cover it. One per proxy-auth service, behind that
-      # service's own check.
-      tailnetOutpostRoutersGenerator = services: builtins.listToAttrs (map
-        (service: lib.nameValuePair "${service.name}-outpost-tailnet" {
-          entryPoints = [ "tailnet" ];
-          rule = "(${lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.hosts}) && PathPrefix(`/outpost.goauthentik.io/`)";
-          service = "authentik";
-          priority = 150;
-          middlewares = [ (tailnetAuthzName service) ];
-        })
-        (builtins.filter (service: service.authType == "proxy") services));
 
       reverseProxiedServices = builtins.filter (service: service.shouldBehindReverseProxy) config.fi.services;
 
@@ -114,7 +88,10 @@
       # unique: services sharing a host through pathPrefix need a single record
       defaultHosts = services: lib.concatStringsSep " " (lib.unique (map (s: s.defaultHost) (builtins.filter (s: s.useDefaultDomain) services)));
       exposedDomains = defaultHosts exposedServices;
-      notExposedDomains = defaultHosts notExposedServices;
+      # internal names → their audience IP: "host=ip" pairs
+      notExposedDomains = lib.concatStringsSep " " (lib.unique (map
+        (s: "${s.defaultHost}=${config.fi.tailnet.serviceIp.${s.name}}")
+        (builtins.filter (s: s.useDefaultDomain) notExposedServices)));
 
       dns-updater = pkgs.buildGoModule {
         pname = "dns-updater";
@@ -124,7 +101,7 @@
         meta.mainProgram = "dns-updater";
       };
     in {
-      imports = [ inputs.self.modules.nixos.tailnet-authz ];
+      imports = [ inputs.self.modules.nixos.tailnet-access ];
 
       environment.systemPackages = [ dns-updater ];
 
@@ -197,7 +174,19 @@
             };
           };
         };
-        entryPoints = {
+        entryPoints = lib.mapAttrs' (ip: name: lib.nameValuePair name {
+          # One per audience IP (tailnet-access.n.nix), on homelab's loopback.
+          address = "${ip}:443";
+          http = {
+            tls = {
+              certResolver = "leresolver";
+              domains = [
+                { main = "fedeizzo.dev"; sans = [ "*.fedeizzo.dev" ]; }
+              ];
+            };
+            middlewares = [ "secHeaders@file" ];
+          };
+        }) config.fi.tailnet.entrypointOf // {
           metrics = {
             address = ":8082";
           };
@@ -224,23 +213,6 @@
           };
           wgsecure = {
             address = "192.168.7.1:443"; # allow only wireguard interface
-            http = {
-              tls = {
-                certResolver = "leresolver";
-                domains = [
-                  { main = "fedeizzo.dev"; sans = [ "*.fedeizzo.dev" ]; }
-                ];
-              };
-              middlewares = [ "secHeaders@file" ];
-            };
-          };
-          # Tailnet clients: 443 arriving on tailscale0 is redirected here (nat PREROUTING, keeps
-          # the client source IP). 8443 itself is refused on every other interface. No dependency
-          # on homelab's tailnet IP, so Traefik never fails to bind when tailscale is down.
-          tailnet = {
-            address = ":8443";
-            # No forwardedHeaders.trustedIPs: Traefik overwrites X-Forwarded-For with the real
-            # peer, which tailnet-authz relies on.
             http = {
               tls = {
                 certResolver = "leresolver";
@@ -324,25 +296,22 @@
                 ];
               };
             };
-          } // stripPrefixMiddlewaresGenerator reverseProxiedServices
-          // tailnetAuthzMiddlewaresGenerator notExposedServices;
+          } // stripPrefixMiddlewaresGenerator reverseProxiedServices;
           routers = {
             authForwarder = {
-              entryPoints = [ "websecure" ];
+              entryPoints = [ "websecure" ] ++ lib.attrValues config.fi.tailnet.entrypointOf;
               rule = "HostRegexp(`{subdomain:[a-z0-9]+}.fedeizzo.dev`) && PathPrefix(`/outpost.goauthentik.io/`)";
               service = "authentik";
               priority = 150;
             };
             llm-provider = {
               rule = "Host(`llm.fedeizzo.dev`)";
-              entryPoints = [ "wgsecure" ];
+              entryPoints = [ "wgsecure" ownerEntryPoint ];
               service = "llm-provider";
               middlewares = [ ];
             };
           } // (routersGenerator reverseProxiedServices)
-          // (outpostRoutersGenerator reverseProxiedServices)
-          // (tailnetRoutersGenerator notExposedServices)
-          // (tailnetOutpostRoutersGenerator notExposedServices);
+          // (outpostRoutersGenerator reverseProxiedServices);
           services = {
             llm-provider = {
               loadBalancer = { servers = [{ url = "http://192.168.1.67:9999"; }]; };
@@ -362,61 +331,16 @@
       startLimitBurst = lib.mkForce 10;
     };
 
-    # Tailnet entrypoint: redirect 443 → 8443 only for traffic arriving on tailscale0, and refuse
-    # 8443 from any other interface (lo, eth0, wg0, ...). Inserted first in nixos-fw, ahead of
-    # trustedInterfaces. Untagged tailnet clients without a grant never reach 443 (Headscale ACL);
-    # the rest are checked per service by tailnet-authz.
-    networking.firewall = {
-      interfaces.tailscale0.allowedTCPPorts = [ 8443 ];
-      # Redirect is IPv4 only: internal names are published as A records (dns-updater).
-      extraCommands = ''
-        iptables -t nat -D PREROUTING -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443 2>/dev/null || true
-        iptables -t nat -I PREROUTING 1 -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443
-        iptables -I nixos-fw 1 -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse
-        ip6tables -I nixos-fw 1 -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse
-      '';
-      extraStopCommands = ''
-        iptables -t nat -D PREROUTING -i tailscale0 -p tcp --dport 443 -j REDIRECT --to-ports 8443 2>/dev/null || true
-        iptables -D nixos-fw -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse 2>/dev/null || true
-        ip6tables -D nixos-fw -p tcp --dport 8443 ! -i tailscale0 -j nixos-fw-refuse 2>/dev/null || true
-      '';
-    };
-
     assertions =
       let
         routers = config.services.traefik.dynamicConfigOptions.http.routers;
-        tailnetNames = map (s: s.name) notExposedServices;
-        # A router without entryPoints would attach to every entrypoint, tailnet included.
+        # A router without entryPoints would attach to every entrypoint, tailnet ones included.
         noEntryPoints = lib.attrNames (lib.filterAttrs (_: r: (r.entryPoints or [ ]) == [ ]) routers);
-        # Each tailnet router must carry the check of its own service: <svc>-tailnet or
-        # <svc>-outpost-tailnet → tailnet-authz-<svc>.
-        routerSvc = name: lib.removeSuffix "-outpost" (lib.removeSuffix "-tailnet" name);
-        unguarded = lib.attrNames (lib.filterAttrs
-          (name: r: builtins.elem "tailnet" (r.entryPoints or [ ]) && !(
-            lib.hasSuffix "-tailnet" name
-            && builtins.elem (routerSvc name) tailnetNames
-            && builtins.elem "tailnet-authz-${routerSvc name}" (r.middlewares or [ ])
-          ))
-          routers);
-        badNames = builtins.filter
-          (n: builtins.match "[a-z0-9][a-z0-9-]{0,62}" n == null
-            || lib.hasSuffix "-tailnet" n || lib.hasSuffix "-outpost" n)
-          tailnetNames;
       in
-      [
-        {
-          assertion = noEntryPoints == [ ];
-          message = "traefik: routers without explicit entryPoints (they would also attach to the tailnet entrypoint): ${toString noEntryPoints}";
-        }
-        {
-          assertion = unguarded == [ ];
-          message = "traefik: tailnet routers without their own tailnet-authz check: ${toString unguarded}";
-        }
-        {
-          assertion = badNames == [ ];
-          message = "traefik: service names unusable as tailnet-authz svc or clashing with generated router names: ${toString badNames}";
-        }
-      ];
+      [{
+        assertion = noEntryPoints == [ ];
+        message = "traefik: routers without explicit entryPoints (they would attach to every entrypoint): ${toString noEntryPoints}";
+      }];
 
     users.users.traefik = {
       uid = 990;
