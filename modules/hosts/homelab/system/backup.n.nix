@@ -7,7 +7,7 @@
     {
     services.restic.backups = rec {
       local = backblaze // {
-        repository = "rest:http://forge:${forgeResticPort}/homelab";
+        repository = "rest:http://forge.ts.fedeizzo.dev:${forgeResticPort}/homelab"; # MagicDNS, over the tailnet
         environmentFile = null;
         runCheck = true;
         passwordFile = config.sops.secrets.local-restic-password.path;

@@ -45,11 +45,11 @@
         };
         programs.home-manager.enable = true;
 
-        # Proxied by homelab's traefik (see the kronos firewall rule).
+        # Proxied by homelab's traefik over the tailnet (see the kronos firewall).
         fi.collie = {
           enable = true;
           publicHost = "colliek.fedeizzo.dev";
-          bindHost = "192.168.1.90";
+          bindHost = "0.0.0.0"; # LAN firewall only opens 22; tailscale0 opens 8787
         };
 
         xdg.configFile."nixpkgs/config.nix".text = ''

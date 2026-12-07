@@ -143,6 +143,14 @@
           nsswitchFile = pkgs.writeText "mcp-${name}-nsswitch.conf" ''
             hosts: files dns
           '';
+          # Internet servers only need public names: use public resolvers (allowed by
+          # blockedRanges) instead of the host's resolv.conf, which may point at a local or
+          # tailnet resolver (Tailscale MagicDNS writes 100.100.100.100, inside 100.64.0.0/10).
+          resolvFile = pkgs.writeText "mcp-${name}-resolv.conf" ''
+            nameserver 1.1.1.1
+            nameserver 9.9.9.9
+            nameserver 2606:4700:4700::1111
+          '';
 
           # Exports credentials, then execs mcp-proxy. Running through bash also
           # keeps args away from systemd's `%`/`$` specifier expansion.
@@ -191,7 +199,7 @@
         serviceConfig = {
           BindReadOnlyPaths = server.readOnlyPaths
             ++ lib.optionals (!isolated) [ "${hostsFile}:/etc/hosts" "${nsswitchFile}:/etc/nsswitch.conf" ]
-            ++ lib.optional internet "-/etc/resolv.conf";
+            ++ lib.optional internet "${resolvFile}:/etc/resolv.conf";
           ExecStart = start;
           LoadCredential = lib.mapAttrsToList (var: path: "${var}:${path}") server.credentials;
 

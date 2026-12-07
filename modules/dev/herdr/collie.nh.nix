@@ -17,7 +17,7 @@
       {
         name = "collief";
         dashboardIcon = "collie";
-        host = "192.168.1.89"; # forge
+        host = "forge.ts.fedeizzo.dev"; # MagicDNS, over the tailnet
         port = 8787;
         dashboardSection = "Tools";
         authType = "none";
@@ -25,7 +25,7 @@
       {
         name = "colliek";
         dashboardIcon = "collie";
-        host = "192.168.1.90"; # kronos
+        host = "kronos.ts.fedeizzo.dev"; # MagicDNS, over the tailnet
         port = 8787;
         dashboardSection = "Tools";
         authType = "none";

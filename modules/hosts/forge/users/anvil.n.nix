@@ -46,11 +46,11 @@
         };
         programs.home-manager.enable = true;
 
-        # Proxied by homelab's traefik (see the forge firewall rule).
+        # Proxied by homelab's traefik over the tailnet (see the forge firewall).
         fi.collie = {
           enable = true;
           publicHost = "collief.fedeizzo.dev";
-          bindHost = "192.168.1.89";
+          bindHost = "0.0.0.0"; # LAN firewall only opens 22; tailscale0 opens 8787
         };
 
         xdg.configFile."nixpkgs/config.nix".text = ''

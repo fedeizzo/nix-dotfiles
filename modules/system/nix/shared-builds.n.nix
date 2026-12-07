@@ -5,12 +5,8 @@
 {
   flake.modules.nixos.shared-builds = { config, lib, hostname, ... }:
     let
-      hosts = {
-        homelab = "192.168.1.65";
-        forge = "192.168.1.89";
-        kronos = "192.168.1.90";
-      };
-      peers = lib.attrValues (lib.filterAttrs (name: _: name != hostname) hosts);
+      # Peers are reached over the tailnet by MagicDNS name (tailscale-server module).
+      peers = lib.filter (name: name != hostname) [ "homelab" "forge" "kronos" ];
       harmoniaPort = toString 5000;
     in
     {
@@ -20,7 +16,7 @@
       };
 
       nix.settings = {
-        substituters = map (ip: "http://${ip}:${harmoniaPort}?priority=30") peers;
+        substituters = map (name: "http://${name}.ts.fedeizzo.dev:${harmoniaPort}?priority=30") peers;
         trusted-public-keys = [ "servers-cache-1:KcMRk7/jrItDgidcO3ysRODW6vMpXZE3tet5+C3R7MQ=" ];
         # Don't hang on a peer that is down.
         connect-timeout = 5;
@@ -32,14 +28,7 @@
         settings.bind = "[::]:${harmoniaPort}";
       };
 
-      # Only the peers may reach the cache.
-      networking.firewall = {
-        extraCommands = lib.concatMapStrings (ip: ''
-          iptables -A nixos-fw -p tcp -s ${ip} --dport ${harmoniaPort} -j nixos-fw-accept
-        '') peers;
-        extraStopCommands = lib.concatMapStrings (ip: ''
-          iptables -D nixos-fw -p tcp -s ${ip} --dport ${harmoniaPort} -j nixos-fw-accept || true
-        '') peers;
-      };
+      # Open on the tailnet only; the Headscale ACL limits it to tag:server.
+      networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ (lib.toInt harmoniaPort) ];
     };
 }

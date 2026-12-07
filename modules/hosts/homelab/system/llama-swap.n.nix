@@ -2,7 +2,7 @@
   flake.modules.nixos.homelab = {
     # forge's llama-swap, reachable as `forge/<model>`; unqualified names stay local.
     services.llama-swap.settings.peers.forge = {
-      proxy = "http://192.168.1.89:11435";
+      proxy = "http://forge.ts.fedeizzo.dev:11435"; # MagicDNS, over the tailnet
       models = [
         "qwen3.8-27b"
         "qwen-flash"
@@ -22,7 +22,7 @@
     # kronos runs the same shared llama-swap module as forge, so the same models,
     # reachable as `kronos/<model>`.
     services.llama-swap.settings.peers.kronos = {
-      proxy = "http://192.168.1.90:11435";
+      proxy = "http://kronos.ts.fedeizzo.dev:11435"; # MagicDNS, over the tailnet
       models = [
         "qwen3.8-27b"
         "qwen-flash"

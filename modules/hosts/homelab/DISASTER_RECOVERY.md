@@ -331,19 +331,26 @@ Servers join manually once (no auth key is kept in the repo); the node key is pe
 **Recovery:**
 
 ```bash
-# 1. On the server: join, then open the printed URL and log in through Authentik
-tailscale up --login-server=https://headscale.fedeizzo.dev --accept-dns=false
-
-# 2. On homelab: find the new node's ID and move it from your user to tag:server
+# 1. On homelab: delete the old node entry FIRST, otherwise the new node gets a suffixed
+#    name (forge-xxxx) and forge.ts.fedeizzo.dev stops resolving
 headscale nodes list
-headscale nodes tag -i <id> -t tag:server
-
-# 3. On homelab: remove the old node entry, if any
 headscale nodes delete --identifier <old-id>
+
+# 2. On the server: join, then open the printed URL and log in through Authentik.
+#    No --accept-dns flag: servers need MagicDNS (set by the tailscale-server module).
+tailscale up --login-server=https://headscale.fedeizzo.dev
+
+# 3. On homelab: tag the new node (homelab needs both tags)
+headscale nodes list
+headscale nodes tag -i <id> -t tag:server                  # forge, kronos
+headscale nodes tag -i <id> -t tag:server,tag:homelab      # homelab
+
+# 4. Check: from homelab, names resolve and backups reach forge
+getent hosts forge.ts.fedeizzo.dev kronos.ts.fedeizzo.dev
 ```
 
-Without the tag the server still works, but it counts as one of your personal devices: the
-`tag:server` ACL rules don't apply to it.
+Untagged, a server can't reach or be reached by the other servers: the ACL only allows
+`tag:homelab` → `tag:server` and harmonia between `tag:server` nodes.
 
 If homelab itself was reinstalled, restore `/persist/var/lib/headscale` from backup first:
 it holds the Headscale database and server keys. Without it every device must log in again.
