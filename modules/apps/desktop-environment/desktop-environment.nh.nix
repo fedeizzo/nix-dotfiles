@@ -2,12 +2,14 @@
   flake-file.inputs.niri.url = "github:sodiboo/niri-flake";
   flake-file.inputs.dms.url = "github:AvengeMedia/DankMaterialShell/stable";
   flake-file.inputs.dms-plugin-registry.url = "github:AvengeMedia/dms-plugin-registry";
+  # The greeter moved out of the DMS flake in DMS 2; track the matching stable branch.
+  flake-file.inputs.dank-greeter.url = "github:duxlabs-dev/dux-greeter/stable-2.1";
 
   flake.modules.nixos.desktop-environment = { inputs, pkgs, lib, ... }: {
     imports = [
-      inputs.dms.nixosModules.greeter
+      inputs.dank-greeter.nixosModules.default
     ];
-    programs.dank-material-shell.greeter = {
+    programs.dms-greeter = {
       enable = true;
       compositor.name = "niri";
       compositor.customConfig = ''
@@ -206,7 +208,6 @@
     # systemd.user.services.niri-flake-polkit.enable = false;
     programs.dank-material-shell = {
       enable = true;
-      dgop.package = pkgs-unstable.dgop;
       niri = {
         enableKeybinds = true; # Sets static preset keybinds
         enableSpawn = true; # Auto-start DMS with niri, if enabled
@@ -231,6 +232,13 @@
         voxtype = {
           enable = true;
           src = lib.mkForce ./VoxtypeWidget;
+        };
+        # Tailscale/Headscale widget: switch between the Headscale and hosted tailnets.
+        # Needs `--operator` (modules/system/networking/tailscale.n.nix) to work without root.
+        dankscale = {
+          enable = true;
+          # Don't save incoming Taildrop files without asking.
+          settings.autoAccept = false;
         };
         aiAssistant = {
           enable = true;

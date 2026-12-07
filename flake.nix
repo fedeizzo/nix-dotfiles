@@ -15,6 +15,7 @@
       url = "github:fedeizzo/comin/fix-ssh-commit-payload";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    dank-greeter.url = "github:duxlabs-dev/dux-greeter/stable-2.1";
     deploy-rs.url = "github:serokell/deploy-rs";
     devshell.url = "github:numtide/devshell";
     disko = {

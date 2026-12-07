@@ -81,6 +81,8 @@
           ".cache/zed"
           ".cache/zen"
           ".cache/Nextcloud"
+          # DMS 2 uses ~/.cache/dms, but its migration makes that a symlink to this dir, and
+          # systemd can't bind-mount over a symlink: persist the real dir.
           ".cache/DankMaterialShell"
         ];
         files = [

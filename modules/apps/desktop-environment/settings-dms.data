@@ -463,6 +463,10 @@
           "clipboard"
           "cpuUsage"
           "memUsage"
+          {
+            id = "dankscale";
+            enabled = true;
+          }
           "notificationButton"
           "battery"
           {
