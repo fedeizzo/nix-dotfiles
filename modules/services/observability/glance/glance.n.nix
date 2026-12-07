@@ -11,7 +11,7 @@
       icon = "di:${service.dashboardIcon}";
     };
     # We have to manually create an entry for traefik because we cannot list in fi.services
-    traefikEntry = { title = "Traefik"; url = "http://homelab:8080"; icon = "di:traefik-proxy"; };
+    traefikEntry = { title = "Traefik"; url = "https://traefik.fedeizzo.dev"; icon = "di:traefik-proxy"; };
     dashboardSectionMapper = section: services: {
       type = "monitor";
       cache = "1m";

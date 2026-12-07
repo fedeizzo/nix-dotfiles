@@ -91,7 +91,9 @@
       # internal names → their audience IP: "host=ip" pairs
       notExposedDomains = lib.concatStringsSep " " (lib.unique (map
         (s: "${s.defaultHost}=${config.fi.tailnet.serviceIp.${s.name}}")
-        (builtins.filter (s: s.useDefaultDomain) notExposedServices)));
+        (builtins.filter (s: s.useDefaultDomain) notExposedServices))
+        # hand-written routers on the owner audience
+        ++ [ "traefik.fedeizzo.dev=${config.fi.tailnet.audiences.""}" ]);
 
       dns-updater = pkgs.buildGoModule {
         pname = "dns-updater";
@@ -159,7 +161,9 @@
           prometheus = { addRoutersLabels = true; addServicesLabels = true; entryPoint = "metrics"; };
         };
         serversTransport = { insecureSkipVerify = true; };
-        api = { insecure = true; dashboard = true; debug = false; };
+        # Dashboard only through the `traefik-dashboard` router (owner audience + Authentik), not on
+        # an open :8080 entrypoint.
+        api = { insecure = false; dashboard = true; debug = false; };
         log = { level = "INFO"; filePath = "/var/volumes/traefik/log/traefik.json"; format = "json"; };
         accessLog = {
           filePath = "/var/volumes/traefik/log/access.json";
@@ -188,7 +192,7 @@
           };
         }) config.fi.tailnet.entrypointOf // {
           metrics = {
-            address = ":8082";
+            address = "127.0.0.1:8082"; # Prometheus scrapes locally
           };
           web = {
             address = "192.168.1.65:80"; # allow only ethernet interface
@@ -303,6 +307,12 @@
               rule = "HostRegexp(`{subdomain:[a-z0-9]+}.fedeizzo.dev`) && PathPrefix(`/outpost.goauthentik.io/`)";
               service = "authentik";
               priority = 150;
+            };
+            traefik-dashboard = {
+              rule = "Host(`traefik.fedeizzo.dev`)";
+              entryPoints = [ ownerEntryPoint ];
+              service = "api@internal";
+              middlewares = [ "authentik" ];
             };
             llm-provider = {
               rule = "Host(`llm.fedeizzo.dev`)";
