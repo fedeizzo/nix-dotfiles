@@ -48,6 +48,33 @@
             mode = "file";
             path = pkgs.writeText "headscale-policy.json" (builtins.toJSON policy);
           };
+
+          # No client logs shipped to Tailscale's log service.
+          logtail.enabled = false;
+        };
+      };
+
+      # Public surface: only what clients need. The REST admin API (/api) and its docs (/swagger)
+      # are answered 403 by Traefik; the local `headscale` CLI uses the unix socket instead.
+      services.traefik.dynamicConfigOptions.http = {
+        middlewares = {
+          headscale-ratelimit.rateLimit = {
+            average = 20;
+            burst = 50;
+            period = "1s";
+          };
+          headscale-deny.ipAllowList.sourceRange = [ "127.0.0.1/32" ];
+        };
+        routers = {
+          # Appended to the router generated from fi.services below.
+          headscale.middlewares = [ "headscale-ratelimit" ];
+          headscale-admin-api = {
+            entryPoints = [ "websecure" ];
+            rule = "Host(`headscale.fedeizzo.dev`) && (PathPrefix(`/api`) || PathPrefix(`/swagger`))";
+            service = "headscale";
+            middlewares = [ "headscale-deny" ];
+            priority = 100;
+          };
         };
       };
 
@@ -76,8 +103,12 @@
           ${pkgs.curl}/bin/curl -fsS -o /dev/null --retry 30 --retry-delay 2 --retry-all-errors \
             ${config.services.headscale.settings.oidc.issuer}.well-known/openid-configuration
         '';
-        # A list, so it merges with any other EnvironmentFile instead of conflicting.
-        serviceConfig.EnvironmentFile = [ config.sops.templates."headscale.env".path ];
+        serviceConfig = {
+          # A list, so it merges with any other EnvironmentFile instead of conflicting.
+          EnvironmentFile = [ config.sops.templates."headscale.env".path ];
+          # On top of the upstream sandbox: no writable+executable memory (Go doesn't need it).
+          MemoryDenyWriteExecute = true;
+        };
       };
 
       environment.systemPackages = [ config.services.headscale.package ];
