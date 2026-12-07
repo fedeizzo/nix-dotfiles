@@ -2,7 +2,7 @@
 # Exposed through Traefik at headscale.fedeizzo.dev, login through Authentik OIDC.
 # Migration plan: plan.md at the repo root.
 {
-  flake.modules.nixos.headscale = { config, lib, pkgs, ... }:
+  flake.modules.nixos.headscale = { config, lib, pkgs, pkgs-unstable, ... }:
     let
       port = 8070; # 8080 is taken by the Traefik dashboard
       dataDir = "/var/lib/headscale";
@@ -54,6 +54,10 @@
     {
       services.headscale = {
         enable = true;
+        # >= 0.29.8: earlier versions send each peer with the *viewer's* capability version, so a
+        # Tailscale >= 1.106 client (hybrid post-quantum handshakes, capver 152) and older peers
+        # never complete a WireGuard handshake (juanfont/headscale#3724).
+        package = pkgs-unstable.headscale;
         address = "127.0.0.1";
         inherit port;
         settings = {
@@ -63,10 +67,9 @@
           grpc_allow_insecure = false;
           metrics_listen_addr = "127.0.0.1:9095";
 
-          # MagicDNS names (<host>.ts.fedeizzo.dev) are for server-to-server links, which follow
-          # each node's current tailnet IP. Only servers accept tailnet DNS (tailscale-server
-          # module); clients keep `--accept-dns=false`. Internal service names stay in public DNS
-          # (dns-updater).
+          # MagicDNS stays enabled in the tailnet, but no node accepts tailnet DNS
+          # (`--accept-dns=false`): servers get <host>.ts.fedeizzo.dev from /etc/hosts
+          # (networking.n.nix), internal service names come from public DNS (dns-updater).
           dns = {
             magic_dns = true;
             base_domain = "ts.fedeizzo.dev";
