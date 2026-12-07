@@ -111,7 +111,7 @@
       isolatedServers = lib.filterAttrs (_: s: s.network == "none") cfg.servers;
       hostNetServers = lib.filterAttrs (_: s: s.network != "none") cfg.servers;
 
-      # Never reachable from "internet" servers: LAN, docker, WireGuard (192.168.7.0/24),
+      # Never reachable from "internet" servers: LAN, docker,
       # tailscale/CGNAT, link-local (incl. 169.254.169.254 metadata), multicast, ULA.
       # Host-own addresses and other localhost services are blocked by the iptables
       # owner rule below, since localhost has to stay allowed for Traefik ingress.
@@ -212,8 +212,8 @@
           NoExecPaths = [ "/" ];
           ExecPaths = [ "/nix/store" ];
 
-          # Only the mcp-proxy listener may bind; no extra ports (wg0 is a trusted
-          # interface, so a stray 0.0.0.0 listener would reach every WireGuard peer).
+          # Only the mcp-proxy listener may bind; no extra ports (a stray 0.0.0.0 listener
+          # would be reachable from the tailnet, where tailscaled accepts all tailscale0 input).
           # Implicit ephemeral binds from connect() are unaffected.
           SocketBindAllow = [ "tcp:${toString server.port}" ];
           SocketBindDeny = "any";
@@ -232,7 +232,7 @@
           PrivateNetwork = isolated;
           IPAddressAllow = [ "localhost" ];
           IPAddressDeny = if internet then blockedRanges else [ "any" ];
-          RestrictNetworkInterfaces = lib.mkIf (!isolated) (if internet then "~wg0 tailscale0" else "lo");
+          RestrictNetworkInterfaces = lib.mkIf (!isolated) (if internet then "~tailscale0" else "lo");
 
           WorkingDirectory = home;
           Restart = "on-failure";

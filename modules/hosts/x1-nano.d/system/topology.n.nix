@@ -9,12 +9,12 @@
       hardware.info = "X1 Nano 6th Gen";
       icon = "devices.laptop";
 
-      interfaces.wg0 = {
-        addresses = [ "192.168.7.3" ];
+      interfaces.tailscale0 = {
+        addresses = [ "100.64.0.1" ];
         renderer.hidePhysicalConnections = false;
         type = "wireguard";
         physicalConnections = [
-          (config.lib.topology.mkConnection "homelab" "wg0")
+          (config.lib.topology.mkConnection "homelab" "tailscale0")
         ];
       };
     };

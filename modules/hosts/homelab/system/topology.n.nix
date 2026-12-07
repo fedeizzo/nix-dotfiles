@@ -6,12 +6,12 @@
       hardware.info = "Framework Desktop";
       icon = "devices.desktop";
 
-      interfaces.wg0 = {
-        addresses = [ "192.168.7.1" ];
-        network = "wg0";
+      interfaces.tailscale0 = {
+        addresses = [ "100.64.0.5" ];
+        network = "tailnet";
         type = "wireguard";
         physicalConnections = [
-          (config.lib.topology.mkConnection "oven" "wg0")
+          (config.lib.topology.mkConnection "oven" "tailscale0")
         ];
       };
     };

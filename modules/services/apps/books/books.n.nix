@@ -95,7 +95,6 @@
     networking.firewall.interfaces.eth0.allowedTCPPorts = [ 52914 44533 ];
 
     environment.systemPackages = [ (pkgs.callPackage ./epub_to_audiobook.package { }) ];
-    networking.firewall.interfaces.wg0.allowedTCPPorts = [ 1010 ];
 
     # Dashboard & Persistence
     fi.services = [

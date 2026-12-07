@@ -31,7 +31,7 @@
           };
           settings = {
             overwriteprotocol = "https";
-            trusted_proxies = [ "127.0.0.1" "::1" "192.168.7.1" ]; # Trust Traefik (localhost) and wireguard
+            trusted_proxies = [ "127.0.0.1" "::1" ]; # Trust Traefik (localhost)
             maintenance_window_start = "1"; # run intensive task between 1AM and 5AM
             default_phone_region = "FR";
             log_type = "file";

@@ -9,13 +9,12 @@
 
       stripPrefixName = service: "${service.name}-strip-prefix";
 
-      # Non-exposed services: wgsecure (wg0, until it's retired) plus the tailnet entrypoint of
-      # their audience (tailnet-access.n.nix).
+      # Non-exposed services: the tailnet entrypoint of their audience (tailnet-access.n.nix).
       tailnet = config.fi.tailnet;
       # Missing audience: placeholder, reported by the tailnet-access assertions.
       audienceEntryPoint = service: tailnet.entrypointOf.${tailnet.serviceIp.${service.name}} or "tailnet-missing-audience";
       entryPointsOf = service:
-        if service.isExposed then [ "websecure" ] else [ "wgsecure" (audienceEntryPoint service) ];
+        if service.isExposed then [ "websecure" ] else [ (audienceEntryPoint service) ];
       ownerEntryPoint = tailnet.entrypointOf.${tailnet.audiences.""};
 
       routersGenerator = services: builtins.listToAttrs
@@ -215,18 +214,6 @@
               middlewares = [ "secHeaders@file" ];
             };
           };
-          wgsecure = {
-            address = "192.168.7.1:443"; # allow only wireguard interface
-            http = {
-              tls = {
-                certResolver = "leresolver";
-                domains = [
-                  { main = "fedeizzo.dev"; sans = [ "*.fedeizzo.dev" ]; }
-                ];
-              };
-              middlewares = [ "secHeaders@file" ];
-            };
-          };
           # localhostonly = {
           #   address = "127.0.0.1:34486"; # allow only localhost to reach this entrypoint
           #   http = {
@@ -316,7 +303,7 @@
             };
             llm-provider = {
               rule = "Host(`llm.fedeizzo.dev`)";
-              entryPoints = [ "wgsecure" ownerEntryPoint ];
+              entryPoints = [ ownerEntryPoint ];
               service = "llm-provider";
               middlewares = [ ];
             };

@@ -51,7 +51,6 @@ in
       inputs.self.modules.nixos.zsh
 
       inputs.self.modules.nixos.networking
-      inputs.self.modules.nixos.wireguard
       inputs.self.modules.nixos.sops
       inputs.self.modules.nixos.environment
       inputs.self.modules.nixos.persistent

@@ -50,9 +50,9 @@
                 name = "Home";
                 cidrv4 = "192.168.1.0/24";
               };
-              wg0 = {
-                name = "Wireguard VPN";
-                cidrv4 = "192.168.7.0/24";
+              tailnet = {
+                name = "Headscale tailnet";
+                cidrv4 = "100.64.0.0/10";
               };
             };
           }

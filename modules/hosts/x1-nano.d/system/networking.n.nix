@@ -6,7 +6,8 @@
         wifi.powersave = true;
       };
       dhcpcd.enable = false;
-      nameservers = [ "192.168.7.1" "1.1.1.1" ];
+      # blocky on homelab over the tailnet, public fallback when it's unreachable.
+      nameservers = [ "100.64.0.5" "1.1.1.1" ];
       firewall = {
         enable = true;
         allowedTCPPorts = [ 2300 ];

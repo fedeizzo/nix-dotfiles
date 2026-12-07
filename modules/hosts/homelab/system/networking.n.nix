@@ -1,9 +1,6 @@
 {
   flake.modules.nixos.homelab = { pkgs, config, lib, ... }: {
     networking = {
-      networkmanager = {
-        unmanaged = [ "wg0" ];
-      };
       defaultGateway = "192.168.1.254";
       nameservers = [ "1.1.1.1" ];
       interfaces.eth0 = {
@@ -11,11 +8,6 @@
           address = "192.168.1.65";
           prefixLength = 24;
         }];
-      };
-      nat = {
-        enable = true;
-        internalInterfaces = [ "wg0" ];
-        externalInterface = "eth0";
       };
       firewall = {
         enable = true;
@@ -27,23 +19,8 @@
             53 # blocky
           ];
         };
-        interfaces.wg0.allowedTCPPorts = [ 7474 7687 ];
-        trustedInterfaces = [ "wg0" ];
         allowedTCPPorts = [ ];
         checkReversePath = "loose";
-        extraCommands = ''
-          # Allow wireguard interface to hit 192.168.7.1:443
-          iptables -A INPUT -i wg0 -p tcp -d 192.168.7.1 --dport 443 -j ACCEPT
-          # Allow loopback interface to hit 192.168.7.1:443
-          iptables -A INPUT -i lo -p tcp -d 192.168.7.1 --dport 443 -j ACCEPT
-          # Drop everything else going to 192.168.7.1:443
-          iptables -A INPUT -p tcp -d 192.168.7.1 --dport 443 -j DROP
-        '';
-        extraStopCommands = ''
-          iptables -D INPUT -i wg0 -p tcp -d 192.168.7.1 --dport 443 -j ACCEPT || true
-          iptables -D INPUT -i lo -p tcp -d 192.168.7.1 --dport 443 -j ACCEPT || true
-          iptables -D INPUT -p tcp -d 192.168.7.1 --dport 443 -j DROP || true
-        '';
       };
     };
     # fix: https://github.com/NixOS/nixpkgs/issues/296953
@@ -75,11 +52,8 @@
         };
       };
 
-      ignoreIP = [
-        # "192.168.7.2/32"
-        "192.168.7.3/32"
-        # "192.168.7.4/32"
-      ];
+      # Owner laptop (x1-nano) on the tailnet.
+      ignoreIP = [ "100.64.0.1/32" ];
     };
     environment.etc = {
       "fail2ban/filter.d/traefik-general-forceful-browsing.conf".text = ''

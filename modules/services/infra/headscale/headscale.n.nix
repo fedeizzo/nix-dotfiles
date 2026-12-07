@@ -36,6 +36,8 @@
           { src = [ owner ]; dst = [ owner ]; ip = [ "*" ]; }
           # Owner devices to the servers: SSH.
           { src = [ owner ]; dst = [ "tag:server" ]; ip = [ "tcp:22" ]; }
+          # Owner devices to blocky (DNS) on homelab.
+          { src = [ owner ]; dst = [ "tag:homelab" ]; ip = [ "udp:53" "tcp:53" ]; }
           # homelab to the other servers: llama-swap peers, collie, restic (all without auth).
           { src = [ "tag:homelab" ]; dst = [ "tag:server" ]; ip = [ "*" ]; }
           # Shared nix cache (harmonia) between all servers.

@@ -7,7 +7,6 @@
       exporters = {
         systemd.enable = true;
         node.enable = true;
-        wireguard.enable = true;
         smartctl = {
           enable = true;
           devices = [ "/dev/nvme0" "/dev/nvme1" ];
@@ -34,12 +33,6 @@
           job_name = "${hostname}";
           static_configs = [{
             targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.node.port}" ];
-          }];
-        }
-        {
-          job_name = "wireguard";
-          static_configs = [{
-            targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.wireguard.port}" ];
           }];
         }
         {

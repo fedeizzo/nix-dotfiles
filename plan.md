@@ -96,7 +96,7 @@ until the last phase, so every phase can be deployed on its own.
 14. Rescue test: on the laptop, `tailscale switch` to the hosted account, open the PiKVM, switch back.
     PiKVM is not touched.
 
-## Phase 4: move services to the tailnet
+## Phase 4: move services to the tailnet (done)
 
 15. Per-audience access as described in the design (owner audience first, then groups). Verify
     the route is approved (`headscale nodes list-routes`), clients reach their audience IP and not
@@ -110,7 +110,7 @@ until the last phase, so every phase can be deployed on its own.
 19. Harmonia (`modules/system/nix/shared-builds.n.nix`) moved to the tailnet too (MagicDNS names).
 20. Check every internal service from the phone and a laptop over the tailnet.
 
-## Phase 5: retire `wg0`
+## Phase 5: retire `wg0` (done)
 
 21. Remove the `wg0` interface and peers (`modules/hosts/homelab/system/wireguard.n.nix`),
     `trustedInterfaces = [ "wg0" ]`, the NAT and desktop-PC forwarding rules, and the router's port

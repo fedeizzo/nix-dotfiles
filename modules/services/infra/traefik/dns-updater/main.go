@@ -22,17 +22,15 @@ func main() {
 		ZoneIDPath         string
 		ExposedSubdomains  string
 		InternalSubdomains string
-		InternalIP         string
 		Domain             string
 	}{
-		InternalIP: "192.168.7.1",
-		Domain:     "fedeizzo.dev",
+		Domain: "fedeizzo.dev",
 	}
 
 	flag.StringVar(&cfg.APITokenPath, "token-path", "", "Path to CF API Token")
 	flag.StringVar(&cfg.ZoneIDPath, "zone-id-path", "", "Path to Zone ID")
 	flag.StringVar(&cfg.ExposedSubdomains, "exposed", "", "Space-separated exposed subdomains")
-	flag.StringVar(&cfg.InternalSubdomains, "internal", "", "Space-separated internal subdomains, each optionally as subdomain=ip (default ip: 192.168.7.1)")
+	flag.StringVar(&cfg.InternalSubdomains, "internal", "", "Space-separated internal records as subdomain=ip")
 	flag.Parse()
 
 	apiToken := readSecret(cfg.APITokenPath)
@@ -73,7 +71,8 @@ func main() {
 	for entry := range strings.FieldsSeq(cfg.InternalSubdomains) {
 		sub, ip, found := strings.Cut(entry, "=")
 		if !found {
-			ip = cfg.InternalIP
+			log.Printf("[%s] missing =ip, skipping.", sub)
+			continue
 		}
 		if net.ParseIP(ip) == nil {
 			log.Printf("[%s] invalid IP %q, skipping.", sub, ip)
