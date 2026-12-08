@@ -16,6 +16,16 @@
   flake.modules.nixos.llama-swap = { lib, inputs, pkgs, config, ... }:
     {
       imports = [
+        {
+          options.fi.llama-swap.memoryBudgetGiB = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 115; # forge: 123.5 GiB total, ~8 GiB left to the OS
+            description = ''
+              Unified memory llama-swap may fill with models, in GiB: the capacity
+              router's `mem` pool. Total RAM minus what the OS and other services need.
+            '';
+          };
+        }
         (inputs.nixpkgs-unstable + "/nixos/modules/services/networking/llama-swap.nix")
         inputs.self.modules.nixos.llama-swap-gufo-lfm3
         inputs.self.modules.nixos.llama-swap-gufo-model-sync
@@ -50,21 +60,21 @@
         (_: _: {
           # v270+ proxies the OpenAI Realtime WebSocket (/v1/realtime), needed by
           # Open WebUI voice calls; nixpkgs-unstable still ships 268. src/vendor
-          # hashes from NixOS/nixpkgs#584989 (268 -> 275), the npm deps hash
+          # hashes started from NixOS/nixpkgs#584989 (268 -> 275), now 280; the npm deps hash
           # differs with our fetchNpmDeps: drop this once unstable has it.
           llama-swap = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.llama-swap.overrideAttrs (finalAttrs: prev: {
-            version = "275";
+            version = "280";
             src = prev.src.override {
               tag = "v${finalAttrs.version}";
-              hash = "sha256-DsoBENlTUdXwDweQJzgtKNS6yawSq173xwfgAsBmsJ0=";
+              hash = "sha256-6rN/iTjQvxPFrZxHGfgh82dJowmumlG+hASr/HCMrj0=";
             };
             vendorHash = "sha256-ESaG4DYGGlK+tPM9qHMcDSI0TLkg+DdMC6E8ik0jxIw=";
-            excludedPackages = prev.excludedPackages ++ [ "docbot/gensource" "docs/gen" ];
+            excludedPackages = prev.excludedPackages ++ [ "docbot/gensource" "docs/gen" "cmd/perftool" ];
             passthru = prev.passthru // {
               ui = prev.passthru.ui.overrideAttrs (uiPrev: {
-                npmDepsHash = "sha256-GQiBiP5UvrCJeiiHf6JA+PcKhg/SSCQIyECvIsr2/KM=";
+                npmDepsHash = "sha256-VDw00KHXSyShQgMXop4+3lSDcXMtQmdMeOak9HX8msk=";
                 npmDeps = uiPrev.npmDeps.overrideAttrs {
-                  outputHash = "sha256-GQiBiP5UvrCJeiiHf6JA+PcKhg/SSCQIyECvIsr2/KM=";
+                  outputHash = "sha256-VDw00KHXSyShQgMXop4+3lSDcXMtQmdMeOak9HX8msk=";
                 };
               });
             };
@@ -81,13 +91,17 @@
         settings = {
           healthCheckTimeout = 600;
           includeAliasesInList = true;
-          # Every local model may run at the same time: nothing is ever
-          # swapped out to make room for another model. Memory is not
-          # checked, loading too much at once can run the host out of memory.
-          groups.all = {
-            swap = false;
-            exclusive = false;
-            members = builtins.attrNames config.services.llama-swap.settings.models;
+          # Capacity router: models run together while their declared costs
+          # (models.*.capacities.mem, GiB of unified memory, set in ./models/)
+          # fit the host's budget (fi.llama-swap.memoryBudgetGiB). A request
+          # that does not fit unloads the resident models that are cheapest to
+          # lose (models.*.evict_cost, default 0), never ones with requests in
+          # flight (it waits instead). Costs were measured on kronos (load +
+          # full-context growth + ~10%); gufo's prompt cache grows into free
+          # memory on top and shrinks back to its reserve.
+          routing.router = {
+            use = "capacity";
+            settings.capacity.pools.mem = config.fi.llama-swap.memoryBudgetGiB;
           };
           # Small models that fit concurrently (~25 GiB of the 125 GiB unified
           # memory on Strix Halo); each unloads after 120s idle (ttl).

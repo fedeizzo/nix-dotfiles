@@ -67,6 +67,9 @@
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${gufoDs41}";
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+        capacities.mem = 100; # GiB of unified memory for the llama-swap capacity router: policy, not measured: the expert cache fills whatever is free (165 GiB alone on kronos)
+        evict_cost = 50; # higher keeps it loaded over cheaper-to-reload models
+        ttl = 1800; # Unload after 30 minutes idle; reloading takes ~4 minutes.
         timeouts.responseHeader = 600;
         aliases = [ ];
       };

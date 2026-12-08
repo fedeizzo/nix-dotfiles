@@ -42,8 +42,8 @@
         };
 
       variants = {
-        "qwen4-35b-a3b" = { gufoModel = "qwen4-35b-a3b-q4"; quant = "Q4_K_XL"; };
-        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; };
+        "qwen4-35b-a3b" = { gufoModel = "qwen4-35b-a3b-q4"; quant = "Q4_K_XL"; mem = 40; }; # measured 36.4 GiB with a 100k-token prompt (context reserved at start)
+        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; mem = 58; }; # measured 49.6 GiB with a 100k-token prompt; 59 GB of weights may page in
       };
     in
     {
@@ -51,8 +51,10 @@
       services.llama-swap.settings.models = lib.mapAttrs
         (name: v: {
           env = [ "GPU_MAX_HW_QUEUES=1" ];
-          cmd = "${mkQwen4 (v // { inherit name; })}";
+          cmd = "${mkQwen4 { inherit (v) gufoModel quant; inherit name; }}";
           checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+          capacities.mem = v.mem; # GiB of unified memory for the llama-swap capacity router
+          evict_cost = 5; # higher keeps it loaded over cheaper-to-reload models
           ttl = 600; # Unload after 10 minutes idle.
           timeouts.responseHeader = 600;
           aliases = [ ];

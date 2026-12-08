@@ -31,6 +31,7 @@
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${mkGufoAudioAsr args}";
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+        capacities.mem = if args.npu then 7 else 3; # GiB of unified memory for the llama-swap capacity router: measured 6.2 GiB on the NPU, 2.9 GiB on the GPU
         ttl = 600; # Unload after 10 minutes idle.
         timeouts.responseHeader = 600;
         aliases = [ ];

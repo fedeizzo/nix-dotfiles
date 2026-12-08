@@ -45,6 +45,7 @@
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${gufoQwenTTSCmd}";
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+        capacities.mem = 6; # GiB of unified memory for the llama-swap capacity router: not measured (no voice samples on kronos); assumed like qwen3-asr
         ttl = 120; # Unload after 2 minutes idle.
         timeouts.responseHeader = 600;
         aliases = [ ];

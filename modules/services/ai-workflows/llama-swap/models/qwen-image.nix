@@ -26,6 +26,8 @@
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${gufoQwenImageCmd}";
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+        capacities.mem = 36; # GiB of unified memory for the llama-swap capacity router: measured 32.7 GiB while generating a 1024x1024 image
+        evict_cost = 5; # higher keeps it loaded over cheaper-to-reload models
         ttl = 300; # Unload after 5 minutes idle.
         timeouts.responseHeader = 600;
         aliases = [ ];

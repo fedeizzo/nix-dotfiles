@@ -1,5 +1,9 @@
 {
   flake.modules.nixos.homelab = {
+    # llama-swap model budget: 125 GiB total, minus ~17 GiB for the OS and
+    # homelab services (nextcloud, immich, postgres, ...).
+    fi.llama-swap.memoryBudgetGiB = 108;
+
     # forge's llama-swap, reachable as `forge/<model>`; unqualified names stay local.
     services.llama-swap.settings.peers.forge = {
       proxy = "http://forge.ts.fedeizzo.dev:11435"; # MagicDNS, over the tailnet
