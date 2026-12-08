@@ -38,6 +38,7 @@
           pi
           collie
           ssh-agent
+          ssh
         ];
         home = {
           stateVersion = "26.11";

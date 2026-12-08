@@ -8,9 +8,18 @@ let
     mode = "0400";
     path = "/home/${owner}/.ssh/id_ed25519";
   };
+
+  # Public half of the shared key above. Every server login holds it, so authorizing it lets
+  # mixer, anvil and titan reach each other. Deliberately not authorized for root: no server
+  # login can get root on another host.
+  serversPubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILvOfJ4CWTMzkM3aH71bB616u5vxJQ46upPUTgqgOp4U mixer@homelab";
 in
 {
   flake.modules.nixos.mixer.sops.secrets.ssh-key = sshKey "mixer";
   flake.modules.nixos.forge.sops.secrets.ssh-key = sshKey "anvil";
   flake.modules.nixos.kronos.sops.secrets.ssh-key = sshKey "titan";
+
+  flake.modules.nixos.mixer.users.users.mixer.openssh.authorizedKeys.keys = [ serversPubKey ];
+  flake.modules.nixos.forge.users.users.anvil.openssh.authorizedKeys.keys = [ serversPubKey ];
+  flake.modules.nixos.kronos.users.users.titan.openssh.authorizedKeys.keys = [ serversPubKey ];
 }

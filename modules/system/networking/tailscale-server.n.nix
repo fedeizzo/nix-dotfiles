@@ -20,7 +20,7 @@
     };
 
     # SSH over the tailnet (deploy-rs, admin). The Headscale policy limits it to the owner's
-    # devices; declared here so it doesn't rely on tailscaled's own ts-input accept rule.
+    # devices and the other servers; declared here so it doesn't rely on tailscaled's own ts-input accept rule.
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
 
     environment.persistence."/persist".directories = [ "/var/lib/tailscale" ];

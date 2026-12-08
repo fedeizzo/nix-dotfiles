@@ -42,6 +42,8 @@
           { src = [ "tag:homelab" ]; dst = [ "tag:server" ]; ip = [ "*" ]; }
           # Shared nix cache (harmonia) between all servers.
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:5000" ]; }
+          # SSH between all servers: mixer, anvil and titan reach each other (see ssh-key.n.nix).
+          { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:22" ]; }
         ]
         # Internal services (Traefik on the audience IPs): owner → every audience, each group →
         # the audiences it belongs to. Only tcp:443.
