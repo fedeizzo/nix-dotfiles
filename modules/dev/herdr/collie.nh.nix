@@ -84,7 +84,7 @@
           '';
         };
 
-        systemd.user.services.collie = lib.mkIf (cfg.enable && pkgs.stdenv.isLinux) {
+        systemd.user.services.collie = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
           Unit = {
             Description = "Collie Herdr web bridge";
             Wants = [ "network-online.target" ];

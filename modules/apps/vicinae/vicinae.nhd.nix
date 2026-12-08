@@ -9,7 +9,7 @@
 
     programs.vicinae = {
       enable = true;
-      systemd.enable = pkgs.stdenv.isLinux;
+      systemd.enable = pkgs.stdenv.hostPlatform.isLinux;
       extensions = (with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
         nix
         zed-recents

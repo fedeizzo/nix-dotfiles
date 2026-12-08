@@ -8,7 +8,7 @@
 
         nextcloud = {
           enable = true;
-          package = pkgs.nextcloud34;
+          package = pkgs.nextcloud35;
           home = "/var/lib/nextcloud";
 
           hostName = "nextcloud.fedeizzo.dev";

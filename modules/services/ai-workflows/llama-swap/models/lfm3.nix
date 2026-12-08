@@ -23,7 +23,6 @@
         context = 250000; # supports up to 262144
 
         # Scheduling
-        prefillChunk = 512;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;

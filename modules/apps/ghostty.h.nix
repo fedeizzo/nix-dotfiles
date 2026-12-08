@@ -1,8 +1,8 @@
 {
   flake.modules.homeManager.ghostty = { pkgs, ... }:
     let
-      mod = if pkgs.stdenv.isDarwin then "cmd" else "ctrl";
-      package = if pkgs.stdenv.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+      mod = if pkgs.stdenv.hostPlatform.isDarwin then "cmd" else "ctrl";
+      package = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
     in
     {
       programs.ghostty = {

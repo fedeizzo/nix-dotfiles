@@ -1,33 +1,34 @@
-# DeepSeek-V4-Flash (IQ2XXS imatrix) with DSpark speculative decoding, served by gufo.
+# DeepSeek-V4.1-Flash (UD-IQ2_XXS) with DSpark speculative decoding, served by gufo.
+# Routed experts stream from the SSD; forge and kronos only.
 {
-  flake.modules.nixos.llama-swap-ds4 = { inputs, pkgs, config, ... }:
+  flake.modules.nixos.llama-swap-ds41 = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
-      gufoDs4 = inputs.gufo.lib.${pkgs.stdenv.hostPlatform.system}.mkGufoServe {
+      gufoDs41 = inputs.gufo.lib.${pkgs.stdenv.hostPlatform.system}.mkGufoServe {
         modality = "llm";
 
-        model = "${modelsDir}/deepseek4/DeepSeek-V4-Flash-IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8-chat-v2-imatrix-0731.gguf";
+        # First shard; gufo finds the others.
+        model = "${modelsDir}/deepseek41/UD-IQ2_XXS/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-00001-of-00006.gguf";
         host = "0.0.0.0";
         port = "\${PORT}";
 
         # Server
         # DS4 batches up to 8 sessions. DSpark per-user gain: C2 ~1.8x, C4 ~1.35x,
         # C6+ ~none. Use 1 for solo, 2 for shared.
-        sessions = 4;
+        sessions = 8;
         # maxConnections = 16;
         # maxRequestBytes = 8388608;
         # verbose = false;
 
         # Model
-        servedModelName = "ds4";
+        servedModelName = "ds4.1";
         context = 131072;
         # sampled requests fall back to autoregressive decode. See gufo#232.
         speculative = "dspark";
-        dsparkModel = "${modelsDir}/deepseek4/DeepSeek-V4-Flash-DSpark-support-0731.gguf";
+        dsparkModel = "${modelsDir}/deepseek41/DeepSeek-V4.1-Flash-1017-DSpark-draft-Q2K-Q4K.gguf";
         # draftTokens = 3;  # optional ceiling; model-owned adaptive width otherwise
 
         # Scheduling (all defaults)
-        prefillChunk = 512;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;
@@ -49,16 +50,22 @@
         presencePenalty = 0.0;
 
         # Cache
-        cacheDisk = "/var/cache/llama-swap/gufo-ds4";
+        cacheDisk = "/var/cache/llama-swap/gufo-ds41";
         cacheDiskBytes = 4294967296;
         cacheDiskStagingBytes = 536870912;
+
+        # Image input
+        extraArgs = [
+          "--mmproj" "${modelsDir}/deepseek41/mmproj-BF16.gguf"
+          "--cache-ram-reserve-bytes" "5368709120" # prompt cache may use all free RAM but 5 GiB
+        ];
       };
     in
     {
-      services.gufo-model-sync.models = [ "deepseek4" ];
-      services.llama-swap.settings.models."ds4" = {
+      services.gufo-model-sync.models = [ "deepseek41" ];
+      services.llama-swap.settings.models."ds4.1" = {
         env = [ "GPU_MAX_HW_QUEUES=1" ];
-        cmd = "${gufoDs4}";
+        cmd = "${gufoDs41}";
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
         timeouts.responseHeader = 600;
         aliases = [ ];

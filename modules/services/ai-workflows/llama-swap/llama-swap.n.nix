@@ -9,22 +9,38 @@
     };
   };
 
-  # llama-swap service; runs on every Strix Halo host.
-  # Per-model definitions live in ./models/.
+  # llama-swap service; runs on every Strix Halo host (homelab, forge, kronos).
+  # Per-model definitions live in ./models/. The models imported here run on
+  # every host; each declares its gufo-model-sync entry, so the sync list follows.
+  # Host-specific models: llama-swap-models (homelab), llama-swap-ds41 (forge, kronos).
   flake.modules.nixos.llama-swap = { lib, inputs, pkgs, config, ... }:
     {
       imports = [
         (inputs.nixpkgs-unstable + "/nixos/modules/services/networking/llama-swap.nix")
         inputs.self.modules.nixos.llama-swap-gufo-lfm3
         inputs.self.modules.nixos.llama-swap-gufo-model-sync
+
+        # LFM family
         inputs.self.modules.nixos.llama-swap-lfm3
         inputs.self.modules.nixos.llama-swap-lfm3-vl
         inputs.self.modules.nixos.llama-swap-lfm3-audio-asr
         inputs.self.modules.nixos.llama-swap-lfm3-audio-tts
         inputs.self.modules.nixos.llama-swap-d1
-        inputs.self.modules.nixos.llama-swap-qwen27b
-        inputs.self.modules.nixos.llama-swap-embeddinggemma-2
+
+        # Chat
         inputs.self.modules.nixos.llama-swap-flash-next
+        inputs.self.modules.nixos.llama-swap-qwen27b
+        inputs.self.modules.nixos.llama-swap-inkling
+        inputs.self.modules.nixos.llama-swap-qwen4
+
+        # Retrieval
+        inputs.self.modules.nixos.llama-swap-embeddinggemma-2
+        inputs.self.modules.nixos.llama-swap-qwen3-reranker
+
+        # Speech and image
+        inputs.self.modules.nixos.llama-swap-qwen-asr
+        inputs.self.modules.nixos.llama-swap-qwen-tts
+        inputs.self.modules.nixos.llama-swap-qwen-image
       ];
       nix.settings = {
         extra-substituters = [ "https://gufo.cachix.org" ];
@@ -119,16 +135,9 @@
       ];
     };
 
-  # The rest of the local models, OpenRouter and model sets: homelab only.
-  flake.modules.nixos.llama-swap-models = { lib, inputs, config, ... }:
+  # OpenRouter peer and the embedding preload: homelab only.
+  flake.modules.nixos.llama-swap-models = { lib, config, ... }:
     {
-      imports = [
-        inputs.self.modules.nixos.llama-swap-ds4
-        inputs.self.modules.nixos.llama-swap-qwen-tts
-        inputs.self.modules.nixos.llama-swap-qwen-asr
-        inputs.self.modules.nixos.llama-swap-qwen-image
-      ];
-
       # `llama-swap -validate` runs at build time and fails on the
       # ${env.OPENROUTER_API_KEY} macro below: the key only exists at runtime (sops)
       services.llama-swap.validateConfigFile = false;

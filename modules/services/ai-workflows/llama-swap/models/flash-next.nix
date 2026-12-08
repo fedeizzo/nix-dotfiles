@@ -1,4 +1,4 @@
-# Qwen3.8-Flash-Next with MTP speculative decoding, served by gufo.
+# Qwen3.8-Flash-Next with DFlash-2 speculative decoding, served by gufo.
 # Vision: image input via the BF16 projector.
 # Weights: gufo model `flash-next-q4`, synced by gufo-model-sync.
 {
@@ -18,13 +18,11 @@
 
         servedModelName = "qwen-flash";
         context = 260000;
-        # Greedy verification: only temperature-0 requests take multi-token steps.
-        speculative = "mtp";
-        mtpModel = "${modelsDir}/flash-next-q4/MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf";
+        # DFlash-2 (incoai drafter): faster than the built-in MTP head.
+        speculative = "dflash2";
+        dflashModel = "${modelsDir}/flash-next-q4/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf";
         # draftTokens = 3;
 
-        # 2048-token chunks keep the expert GEMMs on the matrix-core route.
-        prefillChunk = 2048;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;
@@ -51,6 +49,7 @@
         # cacheDiskBytes = 34359738368;       # 32 GiB
         # cacheDiskStagingBytes = 8589934592; # 8 GiB
         extraArgs = [
+          "--cache-ram-reserve-bytes" "5368709120" # prompt cache may use all free RAM but 5 GiB
           "--served-model-name"
           "forge/qwen-flash"
           # Vision projector; gufo auto-detects it beside the backbone, pass

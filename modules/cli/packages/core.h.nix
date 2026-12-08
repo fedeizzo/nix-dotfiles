@@ -9,7 +9,7 @@
       bat
       ripgrep
       home-manager
-    ] ++ lib.optionals pkgs.stdenv.isLinux [
+    ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       zip
       unzip
       jq

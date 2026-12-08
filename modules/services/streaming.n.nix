@@ -184,7 +184,7 @@
       }
       {
         name = "bazarr";
-        port = config.services.bazarr.listenPort;
+        port = config.services.bazarr.settings.general.port;
         dashboardSection = "Media";
         toPersist = [
           {

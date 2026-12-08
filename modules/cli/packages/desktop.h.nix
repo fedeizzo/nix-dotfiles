@@ -1,6 +1,6 @@
 {
   flake.modules.homeManager.cli-desktop = { pkgs, lib, ... }: {
-    home.packages = lib.optionals pkgs.stdenv.isLinux (with pkgs; [
+    home.packages = lib.optionals pkgs.stdenv.hostPlatform.isLinux (with pkgs; [
       dragon-drop
       (makeDesktopItem {
         name = "reboot";

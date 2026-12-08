@@ -214,7 +214,7 @@
                 };
               }
               {
-                id = "ds4";
+                id = "forge/ds4.1";
                 reasoning = true;
                 contextWindow = 131072;
                 maxTokens = 16384; # Crucial: gives the model enough runway to finish thinking

@@ -21,7 +21,6 @@
         speculative = "off";
 
         # Scheduling
-        prefillChunk = 512;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;

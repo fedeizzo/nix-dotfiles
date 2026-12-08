@@ -23,12 +23,8 @@
 
         # Speculative Decoding (DFlash-2)
         speculative = "dflash2";
-        draftTokens = 7;
-        # draftPolicy = "auto";
-        minDraftTokens = 1;
 
         # Scheduling
-        prefillChunk = 512;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;
@@ -59,6 +55,7 @@
         # cacheDiskBytes = 4294967296;
         # cacheDiskStagingBytes = 536870912;
         extraArgs = [
+          "--cache-ram-reserve-bytes" "5368709120" # prompt cache may use all free RAM but 5 GiB
           "--served-model-name"
           "qwen3.8-27b-nothink"
           "--served-model-name"
@@ -70,7 +67,7 @@
       };
     in
     {
-      services.gufo-model-sync.models = [ "qwen27-q4" "inkling-2-mini" ];
+      services.gufo-model-sync.models = [ "qwen27-q4" ];
       services.llama-swap.settings.models."qwen3.8-27b" = {
         env = [ "GPU_MAX_HW_QUEUES=1" ];
         cmd = "${gufoQwen27}";
