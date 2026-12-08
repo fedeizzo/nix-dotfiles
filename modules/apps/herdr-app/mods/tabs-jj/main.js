@@ -77,7 +77,11 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    const enabled = shared("workspace.panels") ?? ["files", "changes", "gh-issues"];
+    const registered = shared("workspace.panels") ?? ["files", "changes", "gh-issues"];
+    // A panel a profile adds to the layout (see profiles/personal) gets its button
+    // from being there: a stack child that never showed has not run to register.
+    const extra = ["sessiongraph"].filter(id => !registered.includes(id) && body?.children?.some(c => c.id === id));
+    const enabled = [...registered, ...extra];
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
@@ -97,6 +101,7 @@ export default class Tabs extends View {
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(enabled.includes("gh-issues"), el => el.child(panelButton("gh-issues", "Issues", "mods/gh-issues/issue.svg")))
+      .when(enabled.includes("sessiongraph"), el => el.child(panelButton("sessiongraph", "Sessions", "mods/sessiongraph/mark.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs-jj/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs-jj/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/tabs-jj/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

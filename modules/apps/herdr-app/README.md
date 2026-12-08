@@ -33,7 +33,9 @@ changing Herdr's layout/sidebar behavior. The other jj mods update from the inpu
 `tabs-jj` is a clone of the shipped `tabs` mod whose only change is an extra
 panel button for `gh-issues` (GitHub issues of the focused pane's repo, via
 `gh`). `gh-issues` also self-registers into `shared("workspace.panels")`, so
-removing it hides its button again. The layout points its `tabs` block at
+removing it hides its button again. It also shows a **Sessions** button for the
+personal profile's `sessiongraph` panel whenever `panel-body` has that child (see
+`modules/profiles/personal/herdr-app.h.nix`); hosts without it show no button. The layout points its `tabs` block at
 `tabs-jj`.
 
 ## gh-issues
