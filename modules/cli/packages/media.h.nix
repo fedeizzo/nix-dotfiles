@@ -6,7 +6,6 @@
       flac
       pamixer
       playerctl
-      mpd-mpris
     ];
   };
 }
