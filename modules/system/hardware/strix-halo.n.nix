@@ -64,7 +64,9 @@
 
     hardware = {
       bluetooth = {
-        enable = false;
+        # mkForce: since NixOS 26.11 the home-assistant module enables bluetooth whenever a
+        # bluetooth-capable component (default_config, esphome, ...) is in use.
+        enable = lib.mkForce false;
         powerOnBoot = false;
       };
       enableRedistributableFirmware = true;

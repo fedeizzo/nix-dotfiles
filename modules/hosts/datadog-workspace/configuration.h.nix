@@ -47,7 +47,7 @@ in
             inherit username;
             homeDirectory = "/home/${username}";
             sessionPath = [ "$HOME/.nix-profile/bin" ];
-            stateVersion = "25.05";
+            stateVersion = "26.11";
           };
         }
       ];

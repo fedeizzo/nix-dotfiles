@@ -83,6 +83,18 @@
             category = "📡 Remote administration";
           }
           {
+            help = "👢 Deploy homelab, forge, and kronos in sequence, activating on next boot (stops on first failure).";
+            name = "deploy-all-boot";
+            command = ''
+              set -e
+              for host in homelab forge kronos; do
+                echo "==> deploying $host (boot)"
+                deploy --skip-checks --boot ".#$host"
+              done
+            '';
+            category = "📡 Remote administration";
+          }
+          {
             help = "👢 Deploy the homelab configuration and activate it on the next boot.";
             name = "deploy-homelab-boot";
             command = "deploy --skip-checks --boot .#homelab";

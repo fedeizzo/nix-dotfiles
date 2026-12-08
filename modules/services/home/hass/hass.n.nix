@@ -15,7 +15,6 @@
       home-assistant = {
         enable = true;
         configDir = "/var/lib/hass";
-        openFirewall = true;
         configWritable = false;
         extraComponents = [
           "met"

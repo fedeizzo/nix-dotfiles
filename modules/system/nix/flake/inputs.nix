@@ -1,7 +1,7 @@
 {
 
   # ── Core nixpkgs ──────────────────────────────────────────────────────
-  flake-file.inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+  flake-file.inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
   flake-file.inputs.nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
   # ── Flake management ──────────────────────────────────────────────────

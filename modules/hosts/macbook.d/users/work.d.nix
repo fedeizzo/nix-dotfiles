@@ -30,7 +30,7 @@
     home-manager.users.${username} = {
       home = {
         inherit username;
-        stateVersion = "25.05";
+        stateVersion = "26.11";
         homeDirectory = "/Users/${username}";
       };
 

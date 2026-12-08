@@ -28,6 +28,11 @@
           allowBuiltinFetchGit = true;
         };
 
+        # Since NixOS 26.11 the cargo hook makes *-sys crates link system libraries instead of
+        # their vendored copies (aws-lc-sys -> aws-lc, libsqlite3-sys -> sqlite).
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ pkgs.aws-lc pkgs.sqlite ];
+
         # HTTP clients load a CA bundle even when tests use local HTTP mocks.
         preCheck = ''
           export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt

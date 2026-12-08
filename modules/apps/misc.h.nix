@@ -14,9 +14,6 @@
       freecad
       openscad
 
-      # notes
-      pkgs.anytype
-
       element-desktop
       loupe
 

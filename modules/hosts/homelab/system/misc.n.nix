@@ -25,6 +25,6 @@
       "restart_docker_containers" = "systemctl restart docker-*.service";
     };
 
-    system.stateVersion = "24.11";
+    system.stateVersion = "26.11";
   };
 }

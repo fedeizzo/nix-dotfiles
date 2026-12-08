@@ -1,11 +1,5 @@
 {
   flake.modules.nixos.nextcloud = { config, lib, pkgs, pkgs-unstable, ... }:
-    let
-      sopsFile = ./nextcloud-homelab-secrets.yaml;
-      format = "yaml";
-      mode = "0400";
-      restartUnits = [ ];
-    in
     {
       # users.users.nextcloud.extraGroups = lib.mkIf config.services.nextcloud.enable [ "render" "users" "keys" ];
       services = {
@@ -20,9 +14,6 @@
           hostName = "nextcloud.fedeizzo.dev";
           https = true;
           config = {
-            adminuser = "fedeizzo";
-            adminpassFile = config.sops.secrets.nextcloud-admin-password.path;
-
             dbtype = "pgsql";
             dbhost = "localhost:5432";
             dbname = "nextcloud";
@@ -109,12 +100,6 @@
         after = lib.mkAfter [ "postgresql.service" ];
       };
 
-      sops.secrets = {
-        nextcloud-admin-password = lib.mkIf config.services.nextcloud.enable {
-          inherit sopsFile mode format restartUnits;
-        };
-      };
-
       fi.services = [
         {
           name = "nextcloud";
@@ -147,9 +132,12 @@
       users.groups.nextcloud.gid = 969;
     };
 
-  flake.modules.homeManager.nextcloud = { pkgs, ... }: {
+  flake.modules.homeManager.nextcloud = { pkgs, pkgs-unstable, ... }: {
     services.nextcloud-client = {
       enable = true;
+      # nixos-26.11 (c8885d2) fails to build nextcloud-client against Qt 6.12.1, so nothing is
+      # cached; the fix (nixpkgs 8cc393f) is not in the channel yet. Back to pkgs once it is.
+      package = pkgs-unstable.nextcloud-client;
       startInBackground = true;
     };
     home.packages = [ pkgs.libreoffice ];

@@ -95,6 +95,14 @@
     networking.firewall.interfaces.eth0.allowedTCPPorts = [ 52914 44533 ];
 
     environment.systemPackages = [ (pkgs.callPackage ./epub_to_audiobook.package { }) ];
+    # nixos-26.11 marks gradio broken (its MCP integration needs mcp<2, fixed only on gradio's
+    # 7.0-dev branch, gradio-app/gradio#13921). epub_to_audiobook never enables gradio's MCP
+    # server and gradio imports mcp lazily, so allow it. Covers the internal
+    # gradio-sans-reverse-dependencies copy too. Drop once gradio 7 lands in nixpkgs.
+    nixpkgs.config.problems.handlers = {
+      gradio.broken = "ignore";
+      gradio-sans-reverse-dependencies.broken = "ignore";
+    };
 
     # Dashboard & Persistence
     fi.services = [

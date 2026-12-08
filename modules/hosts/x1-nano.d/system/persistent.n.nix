@@ -56,7 +56,6 @@
           ".config/FreeCAD"
           ".config/BambuStudio"
           ".config/OrcaSlicer"
-          ".config/anytype"
           ".config/zed"
           ".zen"
           ".config/Nextcloud"

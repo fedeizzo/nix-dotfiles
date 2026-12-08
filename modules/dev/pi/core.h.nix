@@ -1,14 +1,7 @@
 {
-  flake-file.inputs.home-manager-master.url = "github:nix-community/home-manager";
-  flake-file.inputs.home-manager-master.inputs.nixpkgs.follows = "nixpkgs";
-
   flake-file.inputs.llm-agents.url = "github:numtide/llm-agents.nix";
 
   flake.modules.homeManager.pi-core = { pkgs, inputs, ... }: {
-    imports = [
-      "${inputs.home-manager-master}/modules/programs/pi-coding-agent.nix"
-    ];
-
     programs.pi-coding-agent = {
       enable = true;
       package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;

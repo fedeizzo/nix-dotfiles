@@ -40,14 +40,16 @@
     environment.pathsToLink = [ "/share/applications" "/share/xdg-desktop-portal" ];
     programs.niri = {
       enable = true;
-      package = pkgs.niri-unstable;
+      # nixpkgs' own niri (Hydra-cached) instead of niri-flake's niri-unstable, whose recipe
+      # still asserts the removed libdisplay-info_0_2. Modules/settings still come from niri-flake.
+      package = pkgs.niri;
     };
   };
 
-  flake.modules.homeManager.desktop-environment = { pkgs, config, username, pkgs-unstable, lib, ... }: {
+  flake.modules.homeManager.desktop-environment = { pkgs, config, osConfig, username, pkgs-unstable, lib, ... }: {
     programs.niri = {
       enable = true;
-      package = pkgs.niri-unstable;
+      package = osConfig.programs.niri.package;
 
       settings = {
         # Input

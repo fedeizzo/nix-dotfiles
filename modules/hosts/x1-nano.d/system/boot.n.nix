@@ -27,7 +27,8 @@
           "i2c_dev" # ddcutil: controlling external display
         ];
         kernelModules = [ "i915" ];
-        systemd.enable = false;
+        # Root shell on initrd failure (replaces the scripted-initrd boot.shell_on_fail).
+        systemd.emergencyAccess = true;
       };
       
       kernelModules = [ "kvm-intel" "uinput" ];
@@ -39,7 +40,6 @@
         "quiet"
         "udev.log_level=3"
         "splash"
-        "boot.shell_on_fail" #https://discourse.nixos.org/t/12304#post_2
       ];
       
       # required for build raspberry configuration

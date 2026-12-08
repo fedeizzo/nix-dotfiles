@@ -1,16 +1,12 @@
 {
-  flake-file.inputs.solaar.url = "github:Svenum/Solaar-Flake/main";
-  flake-file.inputs.solaar.inputs.nixpkgs.follows = "nixpkgs";
-
-  flake.modules.nixos.solaar = { pkgs, inputs, ... }: {
-    imports = [ inputs.solaar.nixosModules.default ];
-
-    services.solaar = {
+  flake.modules.nixos.solaar = { ... }: {
+    programs.solaar = {
       enable = true;
-      package = pkgs.solaar;
-      window = "hide";
-      batteryIcons = "solaar";
-      extraArgs = "";
+      userService = {
+        enable = true;
+        window = "hide";
+        batteryIcons = "solaar";
+      };
     };
   };
 

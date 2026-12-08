@@ -90,7 +90,7 @@
         };
 
         home = {
-          stateVersion = "25.05";
+          stateVersion = "26.11";
           homeDirectory = "/home/${username}";
           username = "${username}";
         };

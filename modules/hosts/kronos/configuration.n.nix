@@ -59,6 +59,6 @@ in
     # leaving ~8 GiB for the OS (gttsize=184320 MiB, pages_limit=47185920).
     fi.strix-halo.gpuMemoryGiB = 180;
 
-    system.stateVersion = "26.05";
+    system.stateVersion = "26.11";
   };
 }

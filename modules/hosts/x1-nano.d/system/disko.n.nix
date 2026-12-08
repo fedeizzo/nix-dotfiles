@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.disko-x1-nano = { lib, username, inputs, ... }:
+  flake.modules.nixos.disko-x1-nano = { lib, pkgs, username, inputs, ... }:
 
     let
       # mtime = "30"; # monthly
@@ -73,37 +73,42 @@
         };
       };
 
-      boot.initrd.postDeviceCommands = lib.mkAfter ''
-        mkdir /btrfs_tmp
-        mount /dev/mapper/cryptroot /btrfs_tmp
-        if [[ -e /btrfs_tmp/root ]]; then
-            mkdir -p /btrfs_tmp/old_roots
-            timestamp=$(date --date="@$(stat -c %Y /btrfs_tmp/root)" "+%Y-%m-%-d_%H:%M:%S")
-            mv /btrfs_tmp/root "/btrfs_tmp/old_roots/$timestamp"
-        fi
+      # Scripted initrd was removed in NixOS 26.11: wipe root from a systemd initrd unit
+      # (same as modules/system/storage/ephemeral-root.n.nix).
+      boot.initrd.systemd.services.btrfs-wipe-root = {
+        description = "Wipe and recreate BTRFS root subvolume";
+        wantedBy = [ "initrd.target" ];
+        requires = [ "dev-mapper-cryptroot.device" ];
+        after = [ "dev-mapper-cryptroot.device" ];
+        before = [ "sysroot.mount" ];
+        unitConfig.DefaultDependencies = "no";
+        serviceConfig.Type = "oneshot";
+        script = ''
+          mkdir -p /btrfs_tmp
+          mount -t btrfs /dev/mapper/cryptroot /btrfs_tmp
 
-        delete_subvolume_recursively() {
-            IFS=$'\n'
-            for i in $(btrfs subvolume list -o "$1" | cut -f 9- -d ' '); do
-                delete_subvolume_recursively "/btrfs_tmp/$i"
-            done
-            btrfs subvolume delete "$1"
-        }
+          if [[ -e /btrfs_tmp/root ]]; then
+              mkdir -p /btrfs_tmp/old_roots
+              timestamp=$(${pkgs.coreutils}/bin/date --date="@$(${pkgs.coreutils}/bin/stat -c %Y /btrfs_tmp/root)" "+%Y-%m-%-d_%H:%M:%S")
+              ${pkgs.coreutils}/bin/mv /btrfs_tmp/root "/btrfs_tmp/old_roots/$timestamp"
+          fi
 
-        for i in $(find /btrfs_tmp/old_roots/ -maxdepth 1 -mtime +${mtime}); do
-            delete_subvolume_recursively "$i"
-        done
+          delete_subvolume_recursively() {
+              IFS=$'\n'
+              for i in $(${pkgs.btrfs-progs}/bin/btrfs subvolume list -o "$1" | ${pkgs.coreutils}/bin/cut -f 9- -d ' '); do
+                  delete_subvolume_recursively "/btrfs_tmp/$i"
+              done
+              ${pkgs.btrfs-progs}/bin/btrfs subvolume delete "$1"
+          }
 
-        btrfs subvolume create /btrfs_tmp/root
-        umount /btrfs_tmp
+          for i in $(${pkgs.findutils}/bin/find /btrfs_tmp/old_roots/ -maxdepth 1 -mtime +${mtime}); do
+              delete_subvolume_recursively "$i"
+          done
 
-        # create home in /persist using the right permission
-        # mount -o subvol=persist /dev/mapper/cryptroot /btrfs_tmp
-        # mkdir -p /btrfs_tmp/home/${username}
-        # chown ${username}:users /btrfs_tmp/home/${username}/
-        # chmod 700 /btrfs_tmp/home/${username}/
-        # umount /btrfs_tmp
-      '';
+          ${pkgs.btrfs-progs}/bin/btrfs subvolume create /btrfs_tmp/root
+          umount /btrfs_tmp
+        '';
+      };
       fileSystems = {
         "/persist".neededForBoot = true;
         "/var/log".neededForBoot = true;

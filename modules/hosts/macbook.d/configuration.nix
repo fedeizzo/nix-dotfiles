@@ -1,8 +1,8 @@
 { inputs, self, ... }:
 
 {
-  flake-file.inputs.nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.05-darwin";
-  flake-file.inputs.nix-darwin.url     = "github:LnL7/nix-darwin/nix-darwin-26.05";
+  flake-file.inputs.nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.11";
+  flake-file.inputs.nix-darwin.url     = "github:LnL7/nix-darwin/nix-darwin-26.11";
   flake-file.inputs.nix-darwin.inputs.nixpkgs.follows = "nixpkgs-darwin";
 
 

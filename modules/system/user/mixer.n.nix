@@ -37,7 +37,7 @@
           ssh-agent
         ];
         home = {
-          stateVersion = "25.05";
+          stateVersion = "26.11";
           homeDirectory = "/home/mixer";
           username = "mixer";
         };
