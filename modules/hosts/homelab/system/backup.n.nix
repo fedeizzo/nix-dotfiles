@@ -52,6 +52,7 @@
           "/persist/var/volumes/grafana/data/grafana.db"
           "/persist/var/volumes/net_worth_nocodb/noco.db"
           "/persist/var/volumes/traefik/acme.json"
+          "/persist/etc/luks/data.key" # unlocks /data (cryptdata), see disko.n.nix
         ] ++ backupFromServices;
         pruneOpts = [
           "--keep-last 30" # keep last 30 days

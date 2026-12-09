@@ -120,6 +120,22 @@ The script will:
 4. Restore `/persist` from backup
 5. Optionally restore `/games` and `/home/media` from external SSD
 
+### Secondary data disk (`/data`)
+
+The homelab disko config also declares `disk.data` (Samsung 970 EVO, LUKS `cryptdata`,
+keyfile `/persist/etc/luks/data.key`, `destroy = false`). Because of it, `disko-install`
+with only `--disk main ...` aborts at eval with `No device passed for disk 'data'`.
+Nothing is touched when that happens.
+
+- **Do not** just add `--disk data ...` to the install script. disko then formats and
+  opens that disk too, and it fails without the keyfile on the installer.
+- Install with the data disk left out: temporarily drop `disko.devices.disk.data` from
+  `modules/hosts/homelab/system/disko.n.nix` (or disconnect the drive).
+- After `/persist` is restored (it contains `etc/luks/data.key`), re-add it and deploy.
+  `/data` unlocks via `/etc/crypttab` and mounts with `nofail`.
+- If the keyfile is lost, unlock with the fallback LUKS passphrase from Bitwarden.
+- On new hardware with no data disk, keep `disk.data` out of the config entirely.
+
 ---
 
 ## Post-Restore Issues and Recovery
