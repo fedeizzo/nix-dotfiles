@@ -35,6 +35,15 @@
       };
     };
 
+    # createDatabase = false drops authentik-nix's ordering on PostgreSQL: without it,
+    # migrate raced the server at boot ("the database system is starting up") and took
+    # authentik and the worker down with it. postgresql.target is reached once the server
+    # accepts connections and postgresql-setup has run.
+    systemd.services.authentik-migrate = {
+      requires = [ "postgresql.target" ];
+      after = [ "postgresql.target" ];
+    };
+
     # for consistent backup
     systemd.services.authentik-migrate.serviceConfig = {
       DynamicUser = lib.mkForce false;
