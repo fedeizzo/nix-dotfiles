@@ -1,6 +1,6 @@
 {
   # Homelab MCP server definitions. The `fi.mcp.servers` option is in ./module.n.nix.
-  flake.modules.nixos.mcp = { config, pkgs-unstable, inputs, ... }:
+  flake.modules.nixos.mcp = { config, pkgs, pkgs-unstable, inputs, ... }:
     let
       grafanaPort = config.services.grafana.settings.server.http_port;
       hassPort = config.services.home-assistant.config.http.server_port;
@@ -44,6 +44,21 @@
           environment.HOMEASSISTANT_URL = "http://[::1]:${toString hassPort}";
           credentials.HOMEASSISTANT_TOKEN = config.sops.secrets.mcp-hass-token.path;
         };
+
+        # GitHub (repos, issues, PRs, actions, ...) through the GitHub API. What it may
+        # do is bounded by the token: use a fine-grained PAT limited to the repos and
+        # permissions you want reachable, since the endpoint has no auth of its own.
+        github = {
+          package = pkgs-unstable.github-mcp-server;
+          port = 38104;
+          args = [ "stdio" ];
+          network = "internet";
+          # the chroot holds only the ExecStart closure: no /etc/ssl, so Go TLS fails
+          # ("failed to verify certificate") without an explicit CA bundle
+          extraPackages = [ pkgs.cacert ];
+          environment.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+          credentials.GITHUB_PERSONAL_ACCESS_TOKEN = config.sops.secrets.mcp-github-token.path;
+        };
       };
 
       # Root-only: LoadCredential reads them as root before dropping to the service user.
@@ -58,6 +73,12 @@
         mode = "0400";
         sopsFile = ./mcp-homelab-secrets.yaml;
         restartUnits = [ "mcp-hass.service" ];
+      };
+      sops.secrets.mcp-github-token = {
+        format = "yaml";
+        mode = "0400";
+        sopsFile = ./mcp-homelab-secrets.yaml;
+        restartUnits = [ "mcp-github.service" ];
       };
     };
 }
