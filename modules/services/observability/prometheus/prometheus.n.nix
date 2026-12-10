@@ -1,5 +1,18 @@
 {
-  flake.modules.nixos.prometheus = { config, hostname, ... }: {
+  flake.modules.nixos.prometheus = { config, hostname, ... }:
+  let
+    # Compute nodes running the metrics-exporters module, scraped over the tailnet.
+    remoteHosts = [ "forge" "kronos" ];
+    tailnetTarget = host: port: "${host}.ts.fedeizzo.dev:${toString port}";
+    # One static config per host, labelled with the host name rather than host:port.
+    perHost = port: localTarget:
+      [{ targets = [ localTarget ]; labels.instance = hostname; }]
+      ++ map (host: { targets = [ (tailnetTarget host port) ]; labels.instance = host; }) remoteHosts;
+    nodePort = config.services.prometheus.exporters.node.port;
+    systemdPort = config.services.prometheus.exporters.systemd.port;
+    llamaSwapPort = 11435;
+  in
+  {
     services.prometheus = {
       enable = true;
       retentionTime = "30d";
@@ -25,16 +38,24 @@
       scrapeConfigs = [
         {
           job_name = "systemd";
-          static_configs = [{
-            targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.systemd.port}" ];
-          }];
+          static_configs = perHost systemdPort "127.0.0.1:${toString systemdPort}";
         }
         {
           job_name = "${hostname}";
           static_configs = [{
-            targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.node.port}" ];
+            targets = [ "127.0.0.1:${toString nodePort}" ];
           }];
         }
+        {
+          job_name = "llama-swap";
+          static_configs = perHost llamaSwapPort "127.0.0.1:${toString llamaSwapPort}";
+        }
+      ] ++ map (host: {
+        # Same shape as the homelab node job above: one job per host, so the
+        # existing node dashboards switch between hosts with their job selector.
+        job_name = host;
+        static_configs = [{ targets = [ (tailnetTarget host nodePort) ]; labels.instance = host; }];
+      }) remoteHosts ++ [
         {
           job_name = "traefik";
           static_configs = [{

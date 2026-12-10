@@ -37,6 +37,7 @@ in
       inputs.self.modules.nixos.misc
       inputs.self.modules.nixos.nix
       inputs.self.modules.nixos.shared-builds
+      inputs.self.modules.nixos.metrics-exporters
       inputs.self.modules.nixos.tailscale-server
       inputs.self.modules.nixos.security
       inputs.self.modules.nixos.disk
