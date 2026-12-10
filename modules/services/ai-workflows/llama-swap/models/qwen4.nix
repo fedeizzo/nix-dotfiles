@@ -22,7 +22,7 @@
 
           # Model
           servedModelName = name;
-          context = 262144;
+          context = 1048576;
 
           # Speculative Decoding (DFlash-2)
           speculative = "dflash2";
