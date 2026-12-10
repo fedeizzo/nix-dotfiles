@@ -25,11 +25,12 @@ in
     ];
   };
 
-  # Second Framework Desktop: compute node, only llama-swap for now.
+  # GMKtec EVO-X2 (Sixunited AXB35-02 board): compute node, only llama-swap for now.
   # Ideas for growing it are in ./forge-ideas.md.
   flake.modules.nixos.forge = {
     imports = [
       inputs.self.modules.nixos.strix-halo
+      inputs.self.modules.nixos.usb4-rdma
       inputs.self.modules.nixos.server
       inputs.self.modules.nixos.ephemeral-root
 
@@ -66,6 +67,13 @@ in
         "lfm3-audio-tts-gpu"
       ];
     };
+
+    fi.usb4-rdma.address = "192.168.240.2/24";
+    # Board is an AXB35-02 (the one usb4-h2h was written for).
+    fi.usb4-rdma.h2h.enable = true;
+    # forge, not homelab, resets a router whose cable stays down: homelab (infra host)
+    # never unbinds anything at runtime.
+    fi.usb4-rdma.linkKick = true;
 
     system.stateVersion = "26.11";
   };

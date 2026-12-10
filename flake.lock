@@ -387,6 +387,26 @@
         "type": "github"
       }
     },
+    "donnerkeule": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795385236,
+        "narHash": "sha256-gUBN4MxHJX4O5GYtHITQqj++qc4GtnfaPX4lc9dCa5Y=",
+        "owner": "neuhaus",
+        "repo": "donnerkeule",
+        "rev": "0d38536259aba36563df7e8e831da7d35e6cb5b9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "neuhaus",
+        "repo": "donnerkeule",
+        "type": "github"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -2096,6 +2116,7 @@
         "disko": "disko",
         "dms": "dms",
         "dms-plugin-registry": "dms-plugin-registry",
+        "donnerkeule": "donnerkeule",
         "flake-file": "flake-file",
         "flake-parts": "flake-parts_2",
         "git-hooks-nix": "git-hooks-nix",

@@ -1,0 +1,304 @@
+{
+  # RDMA (ibverbs) over the two USB4 cables between homelab and forge.
+  # Stripes each QP across the four USB4 DMA rails (two per cable).
+  #
+  # Accepted risk: donnerkeule is a research driver, "not hardened for production or
+  # untrusted peers". With iommu=pt (strix-halo.n.nix, needed for the NPU) the NHIs are
+  # identity-mapped, so the IOMMU does not contain their DMA: a driver bug triggered
+  # from the peer can corrupt this host's memory, and a peer reboot runs this host's
+  # kernel through XDomain unplug/replug. Both hosts trust each other.
+  flake-file.inputs.donnerkeule = {
+    url = "github:neuhaus/donnerkeule";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  flake.modules.nixos.usb4-rdma = { inputs, lib, config, pkgs, ... }:
+    let
+      cfg = config.fi.usb4-rdma;
+      ringfix = "${inputs.donnerkeule}/tools/thunderbolt-ringfix/patches";
+      kernel = config.boot.kernelPackages.kernel;
+      kmodigest = pkgs.buildPackages.kmodigest;
+
+      # node_exporter's textfile collector reads the usb4_* metrics from here.
+      metricsDir = "/run/prometheus-node-exporter-textfile";
+
+      # AMD's "USB4 H2H Enhancement": lifts a ~10 Gb/s cap per USB4 DMA path (about
+      # 40-46 -> 65-70 Gb/s ib_write_bw here). Off in these BIOSes; bos_usb4h2h.ko sends
+      # it to the SMU at runtime (upstream tools/usb4-h2h/README.md, "The risk"), early in
+      # boot, before the thunderbolt driver takes the routers (h2h-boot.sh). Built
+      # against the running kernel and loaded from its store path: it is never in the
+      # module tree, so nothing loads it by accident.
+      h2hSrc = "${inputs.donnerkeule}/tools/usb4-h2h";
+      h2hModule = pkgs.stdenv.mkDerivation {
+        pname = "bos-usb4h2h";
+        version = "1.0-${kernel.modDirVersion}";
+        src = h2hSrc;
+        nativeBuildInputs = kernel.moduleBuildDependencies ++ [ kmodigest ];
+        buildPhase = ''
+          runHook preBuild
+          make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build M="$PWD" modules
+          runHook postBuild
+        '';
+        installPhase = ''
+          install -D -m 0644 bos_usb4h2h.ko $out/lib/bos_usb4h2h.ko
+          kmodigest $out/lib/bos_usb4h2h.ko
+        '';
+        dontStrip = true;
+      };
+      # Board and BIOS versions ("board_name|bios_version" from /sys/class/dmi/id) on
+      # which the SMU message and the AXB35-02 router instances were verified. After a
+      # BIOS update the service refuses to run until the new version is added here.
+      h2hVerified = [
+        "FRANMFCP06|03.05" # homelab, Framework Desktop
+        "GMKtec|EVO-X2 1.12" # forge, GMKtec EVO-X2 (Sixunited AXB35-02)
+      ];
+      # Written before the SMU message, removed once the attempt finishes. Left behind
+      # by a hang: the next boot skips H2H (see h2h-boot.sh).
+      h2hMarker = "/persist/var/lib/usb4-h2h/attempt";
+
+      # Upstream's usb4-h2h.sh is not installed: its apply rmmods thunderbolt with the
+      # peers connected, which on Linux 7.3 leaves their XDomains registered on a bus whose
+      # module is gone (and on homelab the USB-C stack holds thunderbolt).
+
+      h2hBoot = pkgs.writeShellApplication {
+        name = "usb4-h2h-boot";
+        runtimeInputs = with pkgs; [ kmod systemd util-linux gnugrep gnused coreutils ];
+        text = ''
+          ko=${h2hModule}/lib/bos_usb4h2h.ko
+          verified=${lib.escapeShellArg (lib.concatStringsSep "\n" h2hVerified)}
+          marker=${h2hMarker}
+          metrics_dir=${metricsDir}
+        '' + builtins.readFile ./usb4-rdma/h2h-boot.sh;
+      };
+
+      # Resets the router of a cable that has had no link for minutes (link-kick.sh).
+      linkKick = pkgs.writeShellApplication {
+        name = "usb4-link-kick";
+        runtimeInputs = with pkgs; [ gnugrep coreutils ];
+        text = ''
+          state_dir=/run/usb4-link-kick
+        '' + builtins.readFile ./usb4-rdma/link-kick.sh;
+      };
+
+      # Read-only: each cable's partner, lane speed and lanes, stale XDomains, port link
+      # state, and this boot's usb4-h2h / usb4-link-kick lines. Never touches a router.
+      usb4Status = pkgs.writeShellApplication {
+        name = "usb4-status";
+        runtimeInputs = with pkgs; [ systemd gnugrep coreutils ];
+        text = ''
+          for p in /sys/bus/thunderbolt/devices/[0-9]-[1-9]; do
+            if [ -L "$p" ] && [ ! -e "$p" ]; then
+              echo "$(basename "$p"): STALE XDomain (reboot this host)"
+              continue
+            fi
+            [ -e "$p/rx_speed" ] || continue
+            echo "$(basename "$p"): $(cat "$p/device_name" 2>/dev/null || echo '?')" \
+              "rx $(cat "$p/rx_speed") x$(cat "$p/rx_lanes"), tx $(cat "$p/tx_speed") x$(cat "$p/tx_lanes")"
+          done
+          for f in /sys/bus/thunderbolt/devices/[0-9]-0/usb4_port*/link; do
+            [ -e "$f" ] || continue
+            echo "$(basename "$(dirname "$(dirname "$f")")")/$(basename "$(dirname "$f")"): link $(timeout 5 cat "$f" || echo '?')"
+          done
+          journalctl -b -u usb4-h2h -u usb4-link-kick --no-pager -o cat | grep -E '^(usb4-|bos_usb4h2h)' || true
+        '';
+      };
+
+      linkMetrics = pkgs.writeShellApplication {
+        name = "usb4-link-metrics";
+        runtimeInputs = with pkgs; [ gnugrep coreutils ];
+        text = ''
+          metrics_dir=${metricsDir}
+        '' + builtins.readFile ./usb4-rdma/link-metrics.sh;
+      };
+    in
+    {
+      imports = [ inputs.donnerkeule.nixosModules.default ];
+
+      # The tbv0 address only fills the RoCE GID table: peers exchange GIDs over the
+      # normal network, so it must be unique but is never dialled (tbv0 is a dummy
+      # netdev, unreachable from the peer).
+      options.fi.usb4-rdma.address = lib.mkOption {
+        type = lib.types.str;
+        example = "192.168.240.1/24";
+        description = "IPv4 address (CIDR) of the tbv0 dummy netdev used for RoCE GID addressing. Must differ on each peer.";
+      };
+
+      options.fi.usb4-rdma.linkKick = lib.mkEnableOption ''
+        the usb4-link-kick timer, which resets a USB4 router whose cable has had no link
+        for minutes (both hosts rebooted together). Enable it on one host of the pair only'';
+
+      options.fi.usb4-rdma.h2h = {
+        enable = lib.mkEnableOption ''
+          AMD's USB4 H2H Enhancement, applied at every boot by the usb4-h2h service before
+          the thunderbolt driver loads. It talks to the SMU through the BIOS mailbox: a
+          wrong message can hang the machine until the watchdog resets it. Off: the links
+          run at about 40-46 Gb/s and thunderbolt loads from the initrd as usual'';
+      };
+
+      config = {
+        hardware.thunderbolt-ibverbs = {
+          enable = true;
+          # thunderbolt_net takes a DMA ring per controller: without it the driver
+          # gets all four rails, at the cost of the thunderbolt0/1 IP interfaces.
+          blacklist.enable = true;
+          config.roce_netdev = "tbv0";
+          # nixpkgs gives every module a kmodigest certificate (<module>.ko.cer), which
+          # kernel module aggregation concatenates into modules.cer. Upstream's package
+          # installs the .ko by hand, so it has none: sign it here. No profiling build:
+          # its tracepoints only serve performance analysis.
+          packageFor = kernelPackages:
+            (kernelPackages.callPackage "${inputs.donnerkeule}/nix/module.nix" {
+              source = inputs.donnerkeule.outPath;
+              enableProfiling = false;
+            }).overrideAttrs (old: {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ kmodigest ];
+              postInstall = (old.postInstall or "") + ''
+                kmodigest "$out/lib/modules/${kernelPackages.kernel.modDirVersion}/extra/thunderbolt_ibverbs.ko"
+              '';
+            });
+        };
+
+        # Fixes for the in-tree thunderbolt driver on AMD NHIs, not in mainline yet:
+        # ~75 ms ring stalls and an XDomain use-after-free. They force a local kernel
+        # build. Drop them once the running kernel contains them (the build fails then).
+        boot.kernelPatches = map (name: {
+          inherit name;
+          patch = "${ringfix}/${name}.patch";
+        }) [
+          "0001-thunderbolt-Do-not-match-XDomain-responses"
+          "0002-thunderbolt-Flush-the-ring-interrupt-status-clear"
+          "0003-thunderbolt-Clear-the-ring-interrupt-status-in-ring_work"
+        ];
+
+        # ib_write_bw, ib_send_lat, ...: built against the usb4_rdma libibverbs provider.
+        environment.systemPackages = [
+          inputs.donnerkeule.packages.${pkgs.stdenv.hostPlatform.system}.perftest
+          usb4Status
+        ];
+
+        # H2H goes to the routers before the thunderbolt driver takes them, so no XDomain,
+        # ring or thunderbolt_ibverbs rail exists on this host while they reset. The
+        # blacklist keeps udev from loading thunderbolt, in the initrd too (the systemd
+        # initrd copies modprobe.d/nixos.conf); usb4-h2h loads it when done. If usb4-h2h is
+        # masked, thunderbolt_ibverbs (boot.kernelModules, donnerkeule module) and typec
+        # (homelab) pull it in as a dependency; systemd-modules-load would skip thunderbolt
+        # by name (it applies the blacklist).
+        boot.blacklistedKernelModules = lib.mkIf cfg.h2h.enable [ "thunderbolt" ];
+        # Same, on the kernel command line: kmod honours it in the initrd and in stage 2
+        # whatever modprobe.d the initrd carries (thunderbolt is in the initrd through
+        # strix-halo.n.nix availableKernelModules). Explicit `modprobe thunderbolt` and
+        # modules that depend on it still load it.
+        boot.kernelParams = lib.mkIf cfg.h2h.enable [ "modprobe.blacklist=thunderbolt" ];
+        # The SP5100 TCO watchdog from the initrd on: systemd arms it (RuntimeWatchdogSec,
+        # server.n.nix) as soon as stage 2 starts, so an SMU hang in usb4-h2h resets the
+        # board. Loaded by udev, it would only come after usb4-h2h.
+        boot.initrd.kernelModules = lib.mkIf cfg.h2h.enable [ "sp5100_tco" ];
+
+        systemd.services.usb4-h2h = lib.mkIf cfg.h2h.enable {
+          description = "AMD USB4 H2H Enhancement (lifts the ~10 Gb/s cap per USB4 DMA path)";
+          wantedBy = [ "sysinit.target" ];
+          # Ahead of everything that loads thunderbolt: systemd-modules-load (thunderbolt,
+          # thunderbolt_ibverbs) and the udev coldplug (NHIs, typec).
+          before = [
+            "sysinit.target"
+            "systemd-modules-load.service"
+            "systemd-udev-trigger.service"
+            "shutdown.target"
+          ];
+          after = [ "systemd-journald.socket" ];
+          conflicts = [ "shutdown.target" ];
+          # Boot only. A deploy never restarts or stops it; it does start sysinit.target,
+          # which pulls this unit in again when it is inactive, and that start does
+          # nothing (once per boot, and only while the system is booting: h2h-boot.sh).
+          # Reboot to apply H2H again.
+          restartIfChanged = false;
+          unitConfig = {
+            DefaultDependencies = false;
+            X-OnlyManualStart = true;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.getExe h2hBoot;
+            # About 1 s: the SMU message and two ACPI resets, no wait for the links. Boot
+            # waits for it (sysinit.target).
+            TimeoutStartSec = "60s";
+          };
+        };
+
+        # Keep the NHIs and the host routers out of runtime suspend, or a link may never
+        # train (upstream usb4-h2h.sh awake()). "bind": the driver allows runtime PM when
+        # it probes an NHI (nhi.c pm_runtime_allow()).
+        services.udev.extraRules = ''
+          ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x1022", ATTR{device}=="0x158d|0x158e", ATTR{power/control}="on"
+          ACTION=="add", SUBSYSTEM=="thunderbolt", KERNEL=="[0-9]-0", ATTR{power/control}="on"
+        '';
+
+        # A cable can stay down when both hosts reset their routers at nearly the same
+        # time (both rebooting). Once a cable has had no XDomain for 4 min, 5 min or more
+        # after boot, reset that router alone; at most 3 times per boot (link-kick.sh). On
+        # one host only (fi.usb4-rdma.linkKick), so both never kick together. A deploy
+        # starts the timer, whose first run only records the state.
+        systemd.services.usb4-link-kick = lib.mkIf cfg.linkKick {
+          description = "Reset a USB4 router whose cable has had no link for minutes";
+          restartIfChanged = false;
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = lib.getExe linkKick;
+            TimeoutSec = "60s";
+          };
+        };
+        systemd.timers.usb4-link-kick = lib.mkIf cfg.linkKick {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "5min";
+            OnUnitInactiveSec = "1min";
+          };
+        };
+
+        # Link speed, lanes and ready rails for Prometheus, every 30 s.
+        # infiniband off: it queries the port state through thunderbolt_ibverbs, which
+        # hangs node_exporter in the kernel (unkillable) whenever the driver is wedged.
+        services.prometheus.exporters.node = {
+          enabledCollectors = [ "textfile" ];
+          disabledCollectors = [ "infiniband" ];
+          extraFlags = [ "--collector.textfile.directory=${metricsDir}" ];
+        };
+        systemd.tmpfiles.rules = [ "d ${metricsDir} 0755 root root -" ];
+        systemd.services.usb4-link-metrics = {
+          description = "USB4 link and RDMA rail metrics for node_exporter";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = lib.getExe linkMetrics;
+            TimeoutSec = "20s";
+          };
+        };
+        systemd.timers.usb4-link-metrics = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "1min";
+            OnUnitActiveSec = "30s";
+          };
+        };
+
+        # QP/GID exchange before RDMA traffic starts: perftest's default port (18515)
+        # and gufo's --tp-bootstrap-port/--tp-control-port (18515/18516). Peers dial by
+        # hostname, so this goes over the tailnet; the Headscale ACL allows it too. The
+        # exchange is not authenticated: pass gufo a --tp-control-token.
+        networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 18515 18516 ];
+
+        networking.networkmanager.ensureProfiles.profiles.tbv0 = {
+          connection = {
+            id = "tbv0";
+            type = "dummy";
+            interface-name = "tbv0";
+          };
+          ipv4 = {
+            method = "manual";
+            address1 = cfg.address;
+          };
+          ipv6.method = "disabled";
+        };
+      };
+    };
+}

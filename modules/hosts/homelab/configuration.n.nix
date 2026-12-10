@@ -34,6 +34,7 @@ in
       inputs.authentik-nix.nixosModules.default
 
       inputs.self.modules.nixos.strix-halo
+      inputs.self.modules.nixos.usb4-rdma
       inputs.self.modules.nixos.server
       inputs.self.modules.nixos.ephemeral-root
       inputs.self.modules.nixos.mixer
@@ -100,6 +101,11 @@ in
       inputs.self.modules.nixos.outline
       inputs.self.modules.nixos.gufo-metrics
     ];
+
+    fi.usb4-rdma.address = "192.168.240.1/24";
+    # Framework board: usb4-h2h's AXB35-02 router instances work here too (tested 2026-12-10).
+    # Recovery from a hang at boot: DISASTER_RECOVERY.md, "USB4 H2H Hang at Boot".
+    fi.usb4-rdma.h2h.enable = true;
   };
 
 }

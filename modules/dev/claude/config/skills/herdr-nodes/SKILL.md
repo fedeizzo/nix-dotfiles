@@ -25,6 +25,29 @@ is `connected`. A machine in any other state can't take work right now; tell the
 user instead of trying. anvil and titan know no machines themselves, so a session
 started there can't spawn further: give it all the work it needs.
 
+homelab and forge (anvil) are wired directly by two USB4 cables. For a job that
+needs two nodes at once (tensor-parallel inference, distributed jobs, large
+transfers), use homelab and anvil; titan (kronos) is not on the link. Measured
+`ib_write_bw` across both cables is about 65-70 Gb/s (about 40-46 Gb/s if the
+boot-time H2H setting did not apply), not 80. The cables carry RDMA only, not IP:
+`thunderbolt_net` is blacklisted and the donnerkeule driver (`thunderbolt_ibverbs`)
+exposes them as ibverbs devices; one QP on any of them stripes across both cables.
+Device names follow the USB4 domain (`usb4_rdma0`/`1` on one, `usb4_rdma5`/`6` on
+the other) and a name disappears when its cable is down: take the first device
+`ibv_devices` lists. The job must speak ibverbs (e.g. `gufo --tp-rdma-device
+<dev> --tp-control-token <secret>`, `ib_write_bw -d <dev> -x 1`). RoCE GIDs come
+from the `tbv0` dummy netdev: 192.168.240.1 on homelab, 192.168.240.2 on forge.
+Bootstrap and control traffic goes over the tailnet on TCP 18515/18516; either
+host can be the server, no other machine can reach those ports.
+
+homelab is the infrastructure host (tailnet coordinator, DNS, reverse proxy,
+databases). Cap a heavy job there (`systemd-run --user -p MemoryMax=...`, or a GPU
+memory limit) so it cannot starve those services. `usb4-status` (read-only) shows
+each cable's speed. Never `rmmod thunderbolt*`, start the `usb4-h2h` unit, or
+unbind/reset the USB4 controllers on either host: on Linux 7.3 that leaves the
+cable dead until a reboot and can hang the machine. A cable at 10 Gb/s per lane
+needs a replug; tell the user.
+
 Every node has `claude` on PATH. Repositories and files are **not** shared: a
 path on one machine means nothing on another. The default working folder on a
 remote node is that user's home (`/home/anvil`, `/home/titan`, `/home/mixer`).

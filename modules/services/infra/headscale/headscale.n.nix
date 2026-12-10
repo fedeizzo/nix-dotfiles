@@ -44,6 +44,12 @@
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:5000" ]; }
           # SSH between all servers: mixer, anvil and titan reach each other (see ssh-key.n.nix).
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:22" ]; }
+          # RDMA bootstrap from forge to homelab, the USB4-linked pair (perftest, gufo
+          # --tp-bootstrap/control-port): QP setup goes over the tailnet, the data over USB4
+          # (see usb4-rdma.n.nix). The exchange is unauthenticated, so only forge may dial it;
+          # homelab to forge is covered by the tag:homelab rule above. forge's IPs as in
+          # networking.n.nix.
+          { src = [ "100.64.0.3/32" "fd7a:115c:a1e0::3/128" ]; dst = [ "tag:homelab" ]; ip = [ "tcp:18515" "tcp:18516" ]; }
         ]
         # Internal services (Traefik on the audience IPs): owner → every audience, each group →
         # the audiences it belongs to. Only tcp:443.

@@ -3,6 +3,32 @@
   flake.modules.nixos.server = { pkgs, config, ... }: {
     documentation.nixos.enable = false;
 
+    # A process stuck in the kernel (D state) cannot be killed, so a stop job waiting on
+    # it hangs shutdown; with 90 s per unit and several units, a reboot once took 13 min
+    # and ended in a manual power cycle. Bound it, and let the SP5100 TCO watchdog (on
+    # every Strix Halo host) reset the board instead:
+    # - DefaultTimeoutStopSec: give up on a unit after 30 s. Units that set their own
+    #   timeout (postgresql: 120 s) keep it.
+    # - reboot/poweroff.target: force the reboot/poweroff after 5 min in total.
+    # - RebootWatchdogSec: hardware reset if the final shutdown stage hangs for 3 min.
+    # - RuntimeWatchdogSec: hardware reset if PID 1 itself stops responding.
+    systemd.settings.Manager = {
+      DefaultTimeoutStopSec = "30s";
+      RuntimeWatchdogSec = "30s";
+      RebootWatchdogSec = "3min";
+    };
+    systemd.targets.reboot.unitConfig.JobTimeoutSec = "5min";
+    systemd.targets.poweroff.unitConfig.JobTimeoutSec = "5min";
+    # RebootWatchdogSec does not cover the kernel's own device_shutdown(): sp5100_tco asks
+    # to be stopped on reboot (watchdog_stop_on_reboot()), and the reboot notifier runs
+    # before device_shutdown() (kernel/reboot.c). A driver spinning there (seen with
+    # thunderbolt_ibverbs: tb_ring_stop() on a freed NHI) hung until a power cycle. The
+    # NMI watchdog detects it as a hard lockup: panic, and reboot 10 s after any panic.
+    # At runtime a panic was already covered (PID 1 stops pinging the TCO).
+    # On the command line, not sysctl: systemd-sysctl runs after systemd-modules-load,
+    # too late for early units (usb4-h2h's SMU message).
+    boot.kernelParams = [ "nmi_watchdog=panic" "panic=10" ];
+
     nix = {
       gc = {
         automatic = true;
