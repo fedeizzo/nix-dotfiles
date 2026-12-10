@@ -5,9 +5,6 @@
     programs.antigravity-cli = {
       enable = true;
       package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;
-      skills = builtins.mapAttrs (name: _: ../../.agents/skills/${name}) (
-        lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../.agents/skills)
-      );
     };
 
     home.packages = [

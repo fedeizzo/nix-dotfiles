@@ -30,9 +30,6 @@
       programs.claude-code = {
         enable = true;
         package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code;
-        skills = builtins.mapAttrs (name: _: ../../../.agents/skills/${name}) (
-          lib.filterAttrs (_: type: type == "directory") (builtins.readDir ../../../.agents/skills)
-        );
         hooks = {
           "context-mode-cache-heal.mjs" = builtins.readFile ./config/hooks/context-mode-cache-heal.mjs;
           # Kept available without enabling notifications, matching the local settings.
