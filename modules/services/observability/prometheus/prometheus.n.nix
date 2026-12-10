@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.prometheus = { config, hostname, ... }:
+  flake.modules.nixos.prometheus = { config, lib, inputs, hostname, ... }:
   let
     # Compute nodes running the metrics-exporters module, scraped over the tailnet.
     remoteHosts = [ "forge" "kronos" ];
@@ -11,6 +11,18 @@
     nodePort = config.services.prometheus.exporters.node.port;
     systemdPort = config.services.prometheus.exporters.systemd.port;
     llamaSwapPort = 11435;
+    # One target per llama-swap model and host: gufo's /metrics through llama-swap's
+    # /upstream passthrough, which never loads a model (upstream.ignorePaths in
+    # llama-swap.n.nix): an unloaded model answers 409 and shows as down.
+    gufoTargets = host: target: llamaSwapConfig:
+      map (model: {
+        targets = [ target ];
+        labels = {
+          instance = host;
+          inherit model;
+          __metrics_path__ = "/upstream/${model}/metrics";
+        };
+      }) (builtins.attrNames llamaSwapConfig.services.llama-swap.settings.models);
   in
   {
     services.prometheus = {
@@ -49,6 +61,14 @@
         {
           job_name = "llama-swap";
           static_configs = perHost llamaSwapPort "127.0.0.1:${toString llamaSwapPort}";
+        }
+        {
+          job_name = "gufo";
+          static_configs =
+            gufoTargets hostname "127.0.0.1:${toString llamaSwapPort}" config
+            ++ lib.concatMap
+              (host: gufoTargets host (tailnetTarget host llamaSwapPort) inputs.self.nixosConfigurations.${host}.config)
+              remoteHosts;
         }
       ] ++ map (host: {
         # Same shape as the homelab node job above: one job per host, so the

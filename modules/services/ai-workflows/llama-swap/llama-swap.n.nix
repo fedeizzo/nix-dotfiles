@@ -91,6 +91,14 @@
         settings = {
           healthCheckTimeout = 600;
           includeAliasesInList = true;
+          # /upstream/<model>/<path> matching these never swaps: it is proxied when
+          # the model is loaded and answers 409 otherwise. /metrics lets Prometheus
+          # scrape each gufo server without loading it. Setting the list replaces
+          # llama-swap's default (the first pattern), so keep it.
+          upstream.ignorePaths = [
+            ''.*\.(js|json|css|png|gif|jpg|jpeg|ico|txt)$''
+            "^/metrics$"
+          ];
           # Capacity router: models run together while their declared costs
           # (models.*.capacities.mem, GiB of unified memory, set in ./models/)
           # fit the host's budget (fi.llama-swap.memoryBudgetGiB). A request
