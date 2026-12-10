@@ -21,6 +21,7 @@
         speculative = "dflash2";
 
         # Scheduling
+        sessions = 8;
         maxPending = 16;
         maxPendingPerClient = 4;
         requestTimeoutMs = 0;

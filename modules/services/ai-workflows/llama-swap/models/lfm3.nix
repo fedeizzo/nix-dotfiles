@@ -13,7 +13,7 @@
         port = "\${PORT}";
 
         # Server
-        # sessions = 2;
+        sessions = 8;
         # maxConnections = 16;
         # maxRequestBytes = 8388608;
         # verbose = false;

@@ -17,7 +17,7 @@
         # Model
         inherit servedModelName;
         context = 128000; # GGUF lfm3.context_length = 128000 (gufo rejects more)
-        sessions = 2;
+        sessions = 8;
         speculative = "off";
 
         # Scheduling
