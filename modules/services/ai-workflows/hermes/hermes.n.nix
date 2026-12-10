@@ -1,0 +1,179 @@
+{
+  # no nixpkgs follows: hermes pins its own nixpkgs (python family, uv2nix env)
+  flake-file.inputs.hermes-agent.url = "github:NousResearch/hermes-agent";
+
+  # Hermes agent, see https://hermesagent.com/docs/getting-started/nix-setup
+  # Native mode (hardened systemd unit), no messaging platform. Web UI: the gateway
+  # Webapp on pan.fedeizzo.dev (tailnet only), signed in through authentik OIDC.
+  flake.modules.nixos.hermes = { config, lib, inputs, ... }:
+    let
+      cfg = config.services.hermes-agent;
+      domain = "pan.fedeizzo.dev";
+      webappPort = 9120;
+      # homelab llama-swap through traefik (internal, no auth); proxies forge, kronos, openrouter
+      llamaSwap = "https://llama.fedeizzo.dev/v1";
+    in
+    {
+      imports = [ inputs.hermes-agent.nixosModules.default ];
+
+      services.hermes-agent = {
+        enable = true;
+        # hermes CLI on PATH, HERMES_HOME exported so the shell shares state with the gateway
+        addToSystemPackages = true;
+
+        # directly on /persist, not an impermanence bind mount: the module's activation
+        # script writes config.yaml, .env and the workspace into stateDir, and at boot
+        # (and on first deploy) it runs before the bind mount, which would hide them.
+        stateDir = "/persist/var/lib/hermes";
+
+        # no `hermes dashboard` backend unit: deprecated, the gateway Webapp replaces it
+        backend.mode = "none";
+
+        # Write lock off (see HERMES_MANAGED below): the Webapp and the CLI save to
+        # config.yaml. On each activation the module deep-merges these settings over
+        # it: keys set here go back to their Nix value, every other key (auxiliary
+        # models, display, ...) is left to the UI. A key removed from here stays on disk.
+        settings = {
+          # OpenAI-compatible, no key needed
+          model = {
+            provider = "custom";
+            base_url = llamaSwap;
+            default = "kronos/qwen4-35b-a3b-q8"; # titan (kronos), via the homelab llama-swap peer
+            # llama-swap does not report the window; matches the qwen4 model definition
+            context_length = 1048576;
+          };
+          # voice: lfm3-audio on the GPU through llama-swap's OpenAI audio endpoints.
+          # The `openai` STT provider takes its URL and key from the environment below.
+          stt = {
+            provider = "openai";
+            openai = {
+              model = "lfm3-audio-asr-gpu"; # /v1/audio/transcriptions
+              timeout = 120; # cold start: llama-swap loads the model on first request
+            };
+          };
+          tts = {
+            provider = "openai";
+            openai = {
+              base_url = llamaSwap;
+              model = "lfm3-audio-tts-gpu"; # /v1/audio/speech
+              voice = "female"; # built-in voices: female, male
+            };
+          };
+          toolsets = [ "all" ];
+          memory = {
+            memory_enabled = true;
+            user_profile_enabled = true;
+          };
+
+          # Webapp served by the gateway on loopback, traefik in front (a loopback proxy
+          # is trusted for X-Forwarded-* without dashboard.trusted_proxies). The
+          # non-loopback public_url turns the sign-in gate on; without a provider the
+          # listener fails closed.
+          webapp = {
+            enabled = true;
+            host = "127.0.0.1";
+            port = webappPort;
+            public_url = "https://${domain}";
+          };
+
+          # authentik OAuth2 provider (slug: pan): confidential client, PKCE S256 on top,
+          # redirect URI https://pan.fedeizzo.dev/auth/callback. Everyone authentik lets
+          # into the application acts as the owner: bind it to a single user.
+          # Client id and secret come from sops (HERMES_DASHBOARD_OIDC_CLIENT_ID/_SECRET).
+          dashboard.oauth = {
+            provider = "self-hosted";
+            self_hosted = {
+              issuer = "https://auth.fedeizzo.dev/application/o/pan/";
+              scopes = "openid profile email";
+            };
+          };
+        };
+
+        # copied into $HERMES_HOME/.env at activation (after sops), read by the gateway.
+        # Add platform tokens (e.g. TELEGRAM_BOT_TOKEN) to the same file.
+        environmentFiles = [ config.sops.secrets.hermes-env.path ];
+
+        # not secret: llama-swap needs no key, but the openai STT/TTS providers want one set
+        environment = {
+          STT_OPENAI_BASE_URL = llamaSwap;
+          VOICE_TOOLS_OPENAI_KEY = "none";
+        };
+      };
+
+      # dotenv: HERMES_DASHBOARD_OIDC_CLIENT_ID, HERMES_DASHBOARD_OIDC_CLIENT_SECRET
+      sops.secrets.hermes-env = {
+        format = "dotenv";
+        mode = "0400"; # read by the activation script (root), not the service
+        restartUnits = [ "hermes-agent.service" ];
+        sopsFile = ./hermes-homelab-secrets.env;
+        key = ""; # to map the whole file as a secret
+      };
+
+      # fixed ids: state lives on /persist across the ephemeral root. Not 971: homelab's
+      # dynamic allocator already gave it to gufo / pan-dev-client
+      users.users.${cfg.user}.uid = 950;
+      users.groups.${cfg.group}.gid = 950;
+
+      systemd.services.hermes-agent = {
+        wants = [ "llama-swap.service" ];
+        after = [ "llama-swap.service" ];
+        # the module sets HERMES_MANAGED=nixos, which blocks every config write (the
+        # Webapp could not save). "false" is Hermes' explicit opt-out; the env var wins
+        # over the .managed marker, which is only read when the variable is empty.
+        environment.HERMES_MANAGED = lib.mkForce "false";
+        # the module only rewrites config.yaml/.env at activation; the gateway reads
+        # webapp, stt/tts and other settings at start, so restart it when they change
+        # (sops restartUnits covers the secrets file)
+        restartTriggers = [
+          (builtins.toJSON cfg.settings)
+          (builtins.toJSON cfg.environment)
+        ];
+
+        # on top of the module's NoNewPrivileges, ProtectSystem=strict, PrivateTmp.
+        # No MemoryDenyWriteExecute (python/node JITs in agent tools) and no
+        # SystemCallFilter: the agent runs arbitrary shell tools.
+        serviceConfig = {
+          # not ProtectHome: it also hides /run/user, and cron needs /run/user/<uid>/bus
+          # (systemd-run --user --scope). Hide the home dirs alone.
+          InaccessiblePaths = [ "-/home" "-/root" ];
+          # the gateway drains running turns and cron jobs on stop (cron_drain_timeout 30s)
+          # and asks for >= 70s, else systemd may SIGKILL it mid-drain
+          TimeoutStopSec = lib.mkForce 90;
+          PrivateDevices = true;
+          ProtectProc = "invisible";
+          ProtectClock = true;
+          ProtectHostname = true;
+          ProtectKernelLogs = true;
+          ProtectKernelModules = true;
+          ProtectKernelTunables = true;
+          ProtectControlGroups = true;
+          CapabilityBoundingSet = "";
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
+          RestrictNamespaces = true;
+          RestrictRealtime = true;
+          RestrictSUIDSGID = true;
+          LockPersonality = true;
+          SystemCallArchitectures = "native";
+        };
+      };
+
+      # interactive shells don't see the service env and would read the .managed marker
+      environment.variables.HERMES_MANAGED = "false";
+
+      fi.services = [
+        {
+          name = "hermes";
+          subdomain = "pan";
+          port = webappPort;
+          # not exposed: tailnet only. No traefik forward-auth: Hermes signs in with
+          # authentik itself (OIDC), as open-webui does.
+          isExposed = false;
+          dashboardSection = "Tools";
+          # stateDir already lives on /persist: nothing to bind-mount
+          toBackup = [
+            cfg.stateDir
+          ];
+        }
+      ];
+    };
+}
