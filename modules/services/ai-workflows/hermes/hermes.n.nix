@@ -1,11 +1,18 @@
+let
+  # Hermes release: the input's tag and the version stamped into the build, bump both here.
+  # The flake never passes a version, so Nix builds stamp 0.0.0 into install-stamp.json and
+  # plugin installs fail their "needs Hermes >= x" check. The source can't supply it either:
+  # pyproject.toml, uv.lock and package.json all say 0.0.0; the release lives only in git tags.
+  hermesVersion = "1.0.2";
+in
 {
   # no nixpkgs follows: hermes pins its own nixpkgs (python family, uv2nix env)
-  flake-file.inputs.hermes-agent.url = "github:NousResearch/hermes-agent";
+  flake-file.inputs.hermes-agent.url = "github:NousResearch/hermes-agent/v${hermesVersion}";
 
   # Hermes agent, see https://hermesagent.com/docs/getting-started/nix-setup
   # Native mode (hardened systemd unit), no messaging platform. Web UI: the gateway
   # Webapp on pan.fedeizzo.dev (tailnet only), signed in through authentik OIDC.
-  flake.modules.nixos.hermes = { config, lib, inputs, ... }:
+  flake.modules.nixos.hermes = { config, lib, pkgs, inputs, ... }:
     let
       cfg = config.services.hermes-agent;
       domain = "pan.fedeizzo.dev";
@@ -18,6 +25,10 @@
 
       services.hermes-agent = {
         enable = true;
+        # stamp the release the input is pinned to (see hermesVersion)
+        package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+          version = hermesVersion;
+        };
         # hermes CLI on PATH, HERMES_HOME exported so the shell shares state with the gateway
         addToSystemPackages = true;
 
@@ -84,7 +95,10 @@
             provider = "self-hosted";
             self_hosted = {
               issuer = "https://auth.fedeizzo.dev/application/o/pan/";
-              scopes = "openid profile email";
+              # offline_access: authentik only issues a refresh token for it. The session is the
+              # ID token, which expires with the provider's access token validity (5 min by
+              # default); without a refresh token every expiry means signing in again.
+              scopes = "openid profile email offline_access";
             };
           };
         };
@@ -151,7 +165,9 @@
           RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
           RestrictNamespaces = true;
           RestrictRealtime = true;
-          RestrictSUIDSGID = true;
+          # no RestrictSUIDSGID: the module makes HERMES_HOME dirs setgid (2770) and plugin
+          # staging copies them with their mode, which it turns into EPERM. NoNewPrivileges
+          # already keeps setuid/setgid bits from granting anything on exec.
           LockPersonality = true;
           SystemCallArchitectures = "native";
         };
