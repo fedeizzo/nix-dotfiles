@@ -107,6 +107,13 @@ in
         # Add platform tokens (e.g. TELEGRAM_BOT_TOKEN) to the same file.
         environmentFiles = [ config.sops.secrets.hermes-env.path ];
 
+        # bubblewrap terminal backend plugin (terminal.backend: bubblewrap): every terminal and
+        # execute_code command runs in its own bwrap sandbox, under prlimit limits
+        extraPackages = [
+          pkgs.bubblewrap
+          pkgs.util-linux # prlimit
+        ];
+
         # not secret: llama-swap needs no key, but the openai STT/TTS providers want one set
         environment = {
           STT_OPENAI_BASE_URL = llamaSwap;
@@ -156,14 +163,16 @@ in
           PrivateDevices = true;
           ProtectProc = "invisible";
           ProtectClock = true;
-          ProtectHostname = true;
-          ProtectKernelLogs = true;
+          # no ProtectHostname, ProtectKernelLogs, ProtectKernelTunables: each overmounts part
+          # of /proc, and the kernel refuses a new proc mount (bwrap --proc, the bubblewrap
+          # plugin) while the visible one is covered: "Can't mount proc on /proc: Operation
+          # not permitted". The bwrap sandbox makes them private for the commands it runs.
           ProtectKernelModules = true;
-          ProtectKernelTunables = true;
           ProtectControlGroups = true;
           CapabilityBoundingSet = "";
           RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
-          RestrictNamespaces = true;
+          # no RestrictNamespaces: bwrap needs unprivileged user, pid, mount, net, ipc, uts
+          # and cgroup namespaces
           RestrictRealtime = true;
           # no RestrictSUIDSGID: the module makes HERMES_HOME dirs setgid (2770) and plugin
           # staging copies them with their mode, which it turns into EPERM. NoNewPrivileges
