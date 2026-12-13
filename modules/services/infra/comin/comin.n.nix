@@ -1,6 +1,6 @@
 {
   flake-file.inputs.comin = {
-    url = "github:fedeizzo/comin/fix-ssh-commit-payload";
+    url = "github:nlewo/comin";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 

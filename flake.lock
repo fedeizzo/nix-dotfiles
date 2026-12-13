@@ -224,16 +224,15 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1792759059,
-        "narHash": "sha256-+VmrP5cXS5TriV3KPmdEXcu1qv8meNmpGUQhObUvjtw=",
-        "owner": "fedeizzo",
+        "lastModified": 1797112065,
+        "narHash": "sha256-l2NbgF5VxHryEHxiFnMoALTAGDFOSx+ouvGE7ylSxwY=",
+        "owner": "nlewo",
         "repo": "comin",
-        "rev": "7245f11b4e62b19718aaeb35f48ee1efe84bf5a1",
+        "rev": "797c5cebe5022183adc3a2c2e61a3ebb4db01387",
         "type": "github"
       },
       "original": {
-        "owner": "fedeizzo",
-        "ref": "fix-ssh-commit-payload",
+        "owner": "nlewo",
         "repo": "comin",
         "type": "github"
       }

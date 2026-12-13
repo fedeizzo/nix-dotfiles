@@ -12,7 +12,7 @@
       flake = false;
     };
     comin = {
-      url = "github:fedeizzo/comin/fix-ssh-commit-payload";
+      url = "github:nlewo/comin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     dank-greeter.url = "github:duxlabs-dev/dux-greeter/stable-2.1";
