@@ -12,7 +12,7 @@
 
         model = "${modelsDir}/d1-omni-2b/d1-Omni-2B-Q8_0.gguf";
         servedModelName = "d1";
-        context = 8192; # default; bounded at 16384
+        context = 16384; # default 8192; the extension rejects more (d1/runner.cpp). Hindsight sizes its decision requests to 12000 tokens
         host = "0.0.0.0";
         port = "\${PORT}";
 

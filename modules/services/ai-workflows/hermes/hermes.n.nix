@@ -19,6 +19,30 @@ in
       webappPort = 9120;
       # homelab llama-swap through traefik (internal, no auth); proxies forge, kronos, openrouter
       llamaSwap = "https://llama.fedeizzo.dev/v1";
+
+      # hindsight memory plugin requirements: not in nixpkgs, not a hermes extra. Wheels with no
+      # declared deps: everything they import (aiohttp, aiohttp-retry, pydantic, rich, ...) is
+      # already in the sealed venv, and hermes refuses an extra whose closure collides with it.
+      # aiohttp-retry (hindsight-client) is there only through the `daytona` group of the
+      # default `full` package: a smaller package variant breaks the plugin at import.
+      hermesPython = cfg.package.python.pkgs;
+      mkWheel = pname: version: hash: hermesPython.buildPythonPackage {
+        inherit pname version;
+        format = "wheel";
+        src = hermesPython.fetchPypi {
+          inherit version hash;
+          pname = builtins.replaceStrings [ "-" ] [ "_" ] pname;
+          format = "wheel";
+          dist = "py3";
+          python = "py3";
+        };
+        dontCheckRuntimeDeps = true;
+        doCheck = false;
+      };
+      hindsightPlugin = [
+        (mkWheel "hindsight-client" "1.3.2" "sha256-PdnHIV+YByZ5oWEkfD55jDdw/aElAJl2c7QjZZ01keM=")
+        (mkWheel "hindsight-embed" "1.3.2" "sha256-qXMHDennOaub5tJCYyZZY28OPsBDulRAS3oYZ1vNCxo=")
+      ];
     in
     {
       imports = [ inputs.hermes-agent.nixosModules.default ];
@@ -72,6 +96,9 @@ in
           };
           toolsets = [ "all" ];
           memory = {
+            # long-term memory: the homelab hindsight server (see HINDSIGHT_* below). The
+            # built-in stores stay on; the plugin mirrors their writes into the bank.
+            provider = "hindsight";
             memory_enabled = true;
             user_profile_enabled = true;
           };
@@ -105,7 +132,14 @@ in
 
         # copied into $HERMES_HOME/.env at activation (after sops), read by the gateway.
         # Add platform tokens (e.g. TELEGRAM_BOT_TOKEN) to the same file.
-        environmentFiles = [ config.sops.secrets.hermes-env.path ];
+        environmentFiles = [
+          config.sops.secrets.hermes-env.path
+          # HINDSIGHT_API_KEY for the hindsight plugin (hindsight module's sops template)
+          config.sops.templates."hermes-hindsight.env".path
+        ];
+
+        # the hindsight plugin's venv requirements (its install refuses without them)
+        extraPythonPackages = hindsightPlugin;
 
         # bubblewrap terminal backend plugin (terminal.backend: bubblewrap): every terminal and
         # execute_code command runs in its own bwrap sandbox, under prlimit limits
@@ -118,6 +152,10 @@ in
         environment = {
           STT_OPENAI_BASE_URL = llamaSwap;
           VOICE_TOOLS_OPENAI_KEY = "none";
+          # hindsight plugin: the loopback server from the hindsight module, no API key.
+          # HINDSIGHT_MODE only applies while $HERMES_HOME/hindsight/config.json is absent.
+          HINDSIGHT_MODE = "local_external";
+          HINDSIGHT_API_URL = "http://127.0.0.1:8888";
         };
       };
 
@@ -136,8 +174,8 @@ in
       users.groups.${cfg.group}.gid = 950;
 
       systemd.services.hermes-agent = {
-        wants = [ "llama-swap.service" ];
-        after = [ "llama-swap.service" ];
+        wants = [ "llama-swap.service" "hindsight.service" ];
+        after = [ "llama-swap.service" "hindsight.service" ];
         # the module sets HERMES_MANAGED=nixos, which blocks every config write (the
         # Webapp could not save). "false" is Hermes' explicit opt-out; the env var wins
         # over the .managed marker, which is only read when the variable is empty.
