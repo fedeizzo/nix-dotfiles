@@ -46,6 +46,21 @@
           # grammar-enforced json_schema (gufo supports it): no unparseable replies, so no
           # retry loop resending the same huge consolidation prompt up to 12 times
           HINDSIGHT_API_LLM_STRICT_SCHEMA = "true";
+          # qwen4 thinks by default. On consolidation (8 facts, ~60 observations) open-ended
+          # thinking spent the whole 8192-token output looping on classifications and returned
+          # empty content (finish_reason length). Low effort keeps some reasoning on every
+          # hindsight call (gufo honors reasoning_effort: ~0.6x default reasoning tokens) and
+          # smaller consolidation batches below cut the work per call.
+          HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
+          # Qwen's sampling for qwen4-35b-a3b (generation_config.json: temperature 1.0, top_p
+          # 0.95, top_k 20) on every phase. Hindsight's own defaults (consolidation 0.0, retain
+          # 0.1, reflect 0.9) assume a model without a reasoning phase: greedy decoding is what
+          # makes a thinking model loop. The global temperature overrides all of them (no
+          # per-operation one is set); its fail-fast + bisection does not rely on it.
+          HINDSIGHT_API_LLM_TEMPERATURE = "1.0";
+          HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { top_p = 0.95; top_k = 20; };
+          # facts per consolidation call (default 8): halves the classifications per reply
+          HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE = "4";
           # titan serves Hermes on the same model: leave most of its sessions to live chat
           HINDSIGHT_API_LLM_MAX_CONCURRENT = "2";
 
