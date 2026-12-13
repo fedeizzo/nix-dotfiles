@@ -170,16 +170,84 @@ in
 
       # fixed ids: state lives on /persist across the ephemeral root. Not 971: homelab's
       # dynamic allocator already gave it to gufo / pan-dev-client
-      users.users.${cfg.user}.uid = 950;
+      users.users.${cfg.user} = {
+        uid = 950;
+        # Federico's key: log in as hermes to inspect or debug its environment
+        openssh.authorizedKeys.keys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj7IsDH+Zjvb8wx22OkYxFtS6u4CssIkFQ3S8xtCVkz federico@fedeizzo.dev"
+        ];
+      };
       users.groups.${cfg.group}.gid = 950;
 
+      # the hermes user's CLI tools, from the same home-manager sets as anvil and titan. Not
+      # cli-secrets (password vault), docs, media or desktop. useUserPackages (set with
+      # mixer) puts them in /etc/profiles/per-user/hermes, which the bwrap sandbox sees
+      # through its read-only bind of /.
+      home-manager.users.${cfg.user} = {
+        imports = with inputs.self.modules.homeManager; [
+          cli-core cli-net cli-vcs cli-nix
+          git jujutsu languages claude
+          ssh # host aliases (mixer, anvil, titan; root ones fail: the key is not authorized for root)
+          # commit identity (federico@fedeizzo.dev): the agent commits as Federico
+          profile-personal
+        ];
+        home = {
+          username = cfg.user;
+          homeDirectory = config.users.users.${cfg.user}.home;
+          stateVersion = "26.11";
+        };
+      };
+
+      # GitHub access without the key in reach of the agent. It is the shared servers key
+      # (ssh-key.n.nix), root-only at /run/secrets/hermes-ssh-key. hermes-ssh-agent runs
+      # ssh-agent as hermes (stock ssh-agent rejects other uids, root excepted); root loads
+      # the key into it (the + command), so
+      # hermes never reads the file. ssh-agent is non-dumpable (no same-uid ptrace or
+      # /proc/<pid>/mem) and the bwrap sandbox has its own pid namespace: commands can only
+      # ask the agent to sign, and -h github.com limits signing to GitHub's host key. The
+      # socket is outside /run/user, which the sandbox hides, so git there reaches it.
+
+      programs.ssh.knownHosts."github.com".publicKey =
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
+
+      systemd.services.hermes-ssh-agent = {
+        description = "ssh-agent holding the servers key for Hermes (GitHub signing only)";
+        wantedBy = [ "hermes-agent.service" ];
+        before = [ "hermes-agent.service" ];
+        environment.SSH_AUTH_SOCK = "/run/hermes-ssh-agent/agent.sock";
+        serviceConfig = {
+          User = cfg.user;
+          Group = cfg.group;
+          RuntimeDirectory = "hermes-ssh-agent";
+          RuntimeDirectoryMode = "0700";
+          ExecStart = "${pkgs.openssh}/bin/ssh-agent -D -a /run/hermes-ssh-agent/agent.sock";
+          ExecStartPost = "+${pkgs.writeShellScript "hermes-ssh-agent-load" ''
+            for _ in $(seq 50); do [ -S "$SSH_AUTH_SOCK" ] && break; sleep 0.1; done
+            ${pkgs.openssh}/bin/ssh-add -q -h github.com ${config.sops.secrets.hermes-ssh-key.path}
+          ''}";
+          Restart = "on-failure";
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateTmp = true;
+          RestrictAddressFamilies = [ "AF_UNIX" ];
+          PrivateNetwork = true;
+        };
+      };
+
       systemd.services.hermes-agent = {
-        wants = [ "llama-swap.service" "hindsight.service" ];
+        # the module sets PATH to store paths only: add the home-manager profile
+        path = [ "/etc/profiles/per-user/${cfg.user}" ];
+        wants = [ "llama-swap.service" "hindsight.service" "hermes-ssh-agent.service" ];
         after = [ "llama-swap.service" "hindsight.service" ];
         # the module sets HERMES_MANAGED=nixos, which blocks every config write (the
         # Webapp could not save). "false" is Hermes' explicit opt-out; the env var wins
         # over the .managed marker, which is only read when the variable is empty.
         environment.HERMES_MANAGED = lib.mkForce "false";
+        # git signs through hermes-ssh-agent; the key itself is never readable by hermes.
+        # -F none: in the sandbox's user namespace root-owned files show as nobody, so ssh
+        # refuses /etc/ssh/ssh_config's systemd include ("Bad owner or permissions")
+        environment.GIT_SSH_COMMAND = "ssh -F none -o IdentityAgent=/run/hermes-ssh-agent/agent.sock -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts -o StrictHostKeyChecking=yes";
         # the module only rewrites config.yaml/.env at activation; the gateway reads
         # webapp, stt/tts and other settings at start, so restart it when they change
         # (sops restartUnits covers the secrets file)

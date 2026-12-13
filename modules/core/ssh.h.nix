@@ -34,6 +34,13 @@
             TERM = "xterm-256color";
           };
         };
+        hermes = {
+          Hostname = "homelab";
+          User = "hermes";
+          SetEnv = {
+            TERM = "xterm-256color";
+          };
+        };
         anvil = {
           Hostname = "forge";
           User = "anvil";

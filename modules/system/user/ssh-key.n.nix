@@ -18,6 +18,14 @@ in
   flake.modules.nixos.mixer.sops.secrets.ssh-key = sshKey "mixer";
   flake.modules.nixos.forge.sops.secrets.ssh-key = sshKey "anvil";
   flake.modules.nixos.kronos.sops.secrets.ssh-key = sshKey "titan";
+  # hermes uses it only through hermes-ssh-agent (hermes.n.nix): root-owned at its default
+  # /run/secrets path, loaded into the agent by root, never readable by hermes itself
+  flake.modules.nixos.hermes.sops.secrets.hermes-ssh-key = {
+    sopsFile = ./ssh-key-servers-secrets.key;
+    format = "binary";
+    mode = "0400";
+    restartUnits = [ "hermes-ssh-agent.service" ];
+  };
 
   flake.modules.nixos.mixer.users.users.mixer.openssh.authorizedKeys.keys = [ serversPubKey ];
   flake.modules.nixos.forge.users.users.anvil.openssh.authorizedKeys.keys = [ serversPubKey ];

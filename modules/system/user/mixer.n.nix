@@ -62,7 +62,9 @@
         isNormalUser = true;
         createHome = true;
         description = "Mixer";
-        extraGroups = [ "networkmanager" "wheel" "docker" "render" "video" "gufo"];
+        # no wheel or docker: the hermes agent holds the shared servers key (ssh-key.n.nix), so
+        # these logins must not be root-equivalent. Admin goes through root (its own key).
+        extraGroups = [ "networkmanager" "render" "video" "gufo" ];
         shell = pkgs.zsh;
         hashedPassword = "$y$j9T$tH3Iu/T7QJDOwQY4H/.vR1$Ub3s.9LSZrJ8BBZU1Rn00pbZufmwO2mit4LBVCCbf7A";
         openssh.authorizedKeys.keys = [
