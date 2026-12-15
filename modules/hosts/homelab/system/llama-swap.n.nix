@@ -4,6 +4,9 @@
     # homelab services (nextcloud, immich, postgres, ...).
     fi.llama-swap.memoryBudgetGiB = 108;
 
+    # Download only: no llama-swap entry serves it yet.
+    services.gufo-model-sync.models = [ "deepseek41-q2" ];
+
     # forge's llama-swap, reachable as `forge/<model>`; unqualified names stay local.
     services.llama-swap.settings.peers.forge = {
       proxy = "http://forge.ts.fedeizzo.dev:11435"; # MagicDNS, over the tailnet

@@ -8,7 +8,7 @@
         modality = "llm";
 
         # First shard; gufo finds the others.
-        model = "${modelsDir}/deepseek41/UD-IQ2_XXS/DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS-00001-of-00006.gguf";
+        model = "${modelsDir}/deepseek41/UD-IQ2_XXS/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-00001-of-00006.gguf";
         host = "0.0.0.0";
         port = "\${PORT}";
 
@@ -25,7 +25,7 @@
         context = 131072;
         # sampled requests fall back to autoregressive decode. See gufo#232.
         speculative = "dspark";
-        dsparkModel = "${modelsDir}/deepseek41/DeepSeek-V4.1-Flash-1017-DSpark-draft-Q2K-Q4K.gguf";
+        dsparkModel = "${modelsDir}/deepseek41/DeepSeek-V4.1-Flash-1214-DSpark-draft-Q2K-Q4K.gguf";
         # draftTokens = 3;  # optional ceiling; model-owned adaptive width otherwise
 
         # Scheduling (all defaults)

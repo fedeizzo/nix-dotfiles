@@ -69,6 +69,9 @@ in
       ];
     };
 
+    # Download only: no llama-swap entry serves it yet.
+    services.gufo-model-sync.models = [ "deepseek41-q2" ];
+
     fi.usb4-rdma.address = "192.168.240.2/24";
     # Board is an AXB35-02 (the one usb4-h2h was written for).
     fi.usb4-rdma.h2h.enable = true;
