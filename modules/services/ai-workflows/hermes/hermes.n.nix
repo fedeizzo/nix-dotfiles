@@ -10,13 +10,18 @@ in
   flake-file.inputs.hermes-agent.url = "github:NousResearch/hermes-agent/v${hermesVersion}";
 
   # Hermes agent, see https://hermesagent.com/docs/getting-started/nix-setup
-  # Native mode (hardened systemd unit), no messaging platform. Web UI: the gateway
+  # Native mode (hardened systemd unit); messaging platform: Hermes Gadget devices at
+  # wss://gadget.fedeizzo.dev/gadget (public, pairing + access token). Web UI: the gateway
   # Webapp on pan.fedeizzo.dev (tailnet only), signed in through authentik OIDC.
   flake.modules.nixos.hermes = { config, lib, pkgs, inputs, ... }:
     let
       cfg = config.services.hermes-agent;
       domain = "pan.fedeizzo.dev";
       webappPort = 9120;
+      # Hermes Gadget plugin (ESP32 devices): WebSocket on loopback, public through traefik
+      gadgetDomain = "gadget.fedeizzo.dev";
+      gadgetPort = 8765;
+      gadgetPath = "/gadget";
       # homelab llama-swap through traefik (internal, no auth); proxies forge, kronos, openrouter
       llamaSwap = "https://llama.fedeizzo.dev/v1";
 
@@ -114,6 +119,21 @@ in
             public_url = "https://${domain}";
           };
 
+          # Hermes Gadget platform (the `gadget` plugin, installed with `hermes plugins install`).
+          # Loopback only: devices reach it as wss://gadget.fedeizzo.dev/gadget, traefik
+          # terminating TLS (Let's Encrypt, which the firmware trusts). Public endpoint: access
+          # is guarded by device pairing (`hermes gadget pair`), the per-device key (HMAC
+          # challenge) and GADGET_ACCESS_TOKEN from the sops env. Never set GADGET_ALLOW_ALL_USERS.
+          # The listener binds at gateway start: host/port/path changes need a restart.
+          platforms.gadget = {
+            enabled = true;
+            extra = {
+              host = "127.0.0.1";
+              port = gadgetPort;
+              path = gadgetPath;
+            };
+          };
+
           # authentik OAuth2 provider (slug: pan): confidential client, PKCE S256 on top,
           # redirect URI https://pan.fedeizzo.dev/auth/callback. Everyone authentik lets
           # into the application acts as the owner: bind it to a single user.
@@ -159,7 +179,8 @@ in
         };
       };
 
-      # dotenv: HERMES_DASHBOARD_OIDC_CLIENT_ID, HERMES_DASHBOARD_OIDC_CLIENT_SECRET
+      # dotenv: HERMES_DASHBOARD_OIDC_CLIENT_ID, HERMES_DASHBOARD_OIDC_CLIENT_SECRET,
+      # GADGET_ACCESS_TOKEN (shared token every gadget presents, also set on the device)
       sops.secrets.hermes-env = {
         format = "dotenv";
         mode = "0400"; # read by the activation script (root), not the service
@@ -305,6 +326,38 @@ in
             cfg.stateDir
           ];
         }
+        {
+          # gadget WebSocket, exposed: devices connect from outside the home network (phone
+          # hotspot) without being on the tailnet. No forward-auth: the firmware can't sign in.
+          name = "hermes-gadget";
+          subdomain = "gadget";
+          port = gadgetPort;
+          isExposed = true;
+          # a WebSocket endpoint, not a page: / answers 404
+          shouldMonitorUptime = false;
+          shouldBeInDashboard = false;
+          dashboardSection = "Tools";
+        }
       ];
+
+      # Public, pre-auth surface: the plugin has no connection cap and holds each socket up to
+      # 10s per handshake step, so cap it at the edge, per client IP. A WebSocket counts as
+      # in flight for as long as it is open: 8 is room for several gadgets behind one NAT.
+      services.traefik.dynamicConfigOptions.http = {
+        middlewares = {
+          hermes-gadget-ratelimit.rateLimit = {
+            average = 30; # new connections per minute
+            period = "1m";
+            burst = 10;
+          };
+          hermes-gadget-inflight.inFlightReq.amount = 8;
+        };
+        # only the gadget path reaches the plugin; anything else on the host gets traefik's 404
+        routers.hermes-gadget = {
+          rule = lib.mkForce "Host(`${gadgetDomain}`) && Path(`${gadgetPath}`)";
+          # appended to the router generated from fi.services below
+          middlewares = [ "hermes-gadget-ratelimit" "hermes-gadget-inflight" ];
+        };
+      };
     };
 }
