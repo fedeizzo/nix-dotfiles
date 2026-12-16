@@ -107,6 +107,62 @@
         '';
       };
 
+      # Live DMA-BUF tuning and tbv_perf tracing for the TP=2 A/B runs, without a module
+      # reload: the parameters are writable at runtime (gufo-org/donnerkeule docs/GUFO_FORK.md).
+      # Set the same values on both hosts. Allowed without a password to the server users
+      # (doas rule below): only these three parameters and the tbv_perf event, range-checked.
+      # Not on PATH: doas matches a rule's cmd literally, so users run it through the
+      # tbv-tune wrapper below, which passes doas this exact store path.
+      tbvTuneRoot = pkgs.writeShellApplication {
+        name = "tbv-tune";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          p=/sys/module/thunderbolt_ibverbs/parameters
+          t=/sys/kernel/tracing/events/thunderbolt_ibverbs/tbv_perf/enable
+          # in_range VALUE MIN MAX
+          in_range() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+          case "''${1:-}" in
+            show)
+              for k in dmabuf_poll_us dmabuf_status_retry_us dmabuf_busy_retry_us; do
+                echo "$k=$(cat "$p/$k")"
+              done
+              echo "tbv_perf=$(cat "$t")" ;;
+            poll|status|busy)
+              v=''${2:?value}
+              [[ $v =~ ^[0-9]+$ ]] || { echo "not a number" >&2; exit 2; }
+              case $1 in
+                poll)
+                  k=dmabuf_poll_us
+                  if [ "$v" -ne 0 ] && ! in_range "$v" 10 10000; then
+                    echo "poll: 0 or 10..10000" >&2; exit 2
+                  fi ;;
+                status)
+                  k=dmabuf_status_retry_us
+                  in_range "$v" 1 10000 || { echo "status: 1..10000" >&2; exit 2; } ;;
+                busy)
+                  k=dmabuf_busy_retry_us
+                  in_range "$v" 1 100000 || { echo "busy: 1..100000" >&2; exit 2; } ;;
+              esac
+              echo "$v" > "$p/$k" ;;
+            trace-on)  echo 1 > "$t" ;;
+            trace-off) echo 0 > "$t" ;;
+            trace-read) timeout "''${2:-30}" cat /sys/kernel/tracing/trace_pipe || [ $? -eq 124 ] ;;
+            *) echo "usage: tbv-tune show|poll N|status N|busy N|trace-on|trace-off|trace-read [secs]" >&2; exit 2 ;;
+          esac
+        '';
+      };
+
+      tbvTune = pkgs.writeShellApplication {
+        name = "tbv-tune";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          if [ "$(id -u)" -eq 0 ]; then
+            exec ${tbvTuneRoot}/bin/tbv-tune "$@"
+          fi
+          exec ${config.security.wrapperDir}/doas ${tbvTuneRoot}/bin/tbv-tune "$@"
+        '';
+      };
+
       linkMetrics = pkgs.writeShellApplication {
         name = "usb4-link-metrics";
         runtimeInputs = with pkgs; [ gnugrep coreutils ];
@@ -218,6 +274,11 @@
         environment.systemPackages = [
           inputs.donnerkeule.packages.${pkgs.stdenv.hostPlatform.system}.perftest
           usb4Status
+          tbvTune
+        ];
+
+        security.doas.extraRules = [
+          { users = [ "mixer" "anvil" ]; noPass = true; cmd = "${tbvTuneRoot}/bin/tbv-tune"; }
         ];
 
         # H2H goes to the routers before the thunderbolt driver takes them, so no XDomain,
