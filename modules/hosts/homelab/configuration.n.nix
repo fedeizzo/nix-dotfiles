@@ -108,6 +108,8 @@ in
     # Framework board: usb4-h2h's AXB35-02 router instances work here too (tested 2026-12-10).
     # Recovery from a hang at boot: DISASTER_RECOVERY.md, "USB4 H2H Hang at Boot".
     fi.usb4-rdma.h2h.enable = true;
+    # tbv_perf tracepoints for #2098; idle cost is one static branch per exchange.
+    fi.usb4-rdma.profiling = true;
   };
 
 }

@@ -25,7 +25,7 @@
     dms.url = "github:AvengeMedia/DankMaterialShell/stable";
     dms-plugin-registry.url = "github:AvengeMedia/dms-plugin-registry";
     donnerkeule = {
-      url = "github:neuhaus/donnerkeule";
+      url = "github:gufo-org/donnerkeule";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     flake-file.url = "github:denful/flake-file";

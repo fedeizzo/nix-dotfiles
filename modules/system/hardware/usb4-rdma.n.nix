@@ -7,8 +7,12 @@
   # identity-mapped, so the IOMMU does not contain their DMA: a driver bug triggered
   # from the peer can corrupt this host's memory, and a peer reboot runs this host's
   # kernel through XDomain unplug/replug. Both hosts trust each other.
+  #
+  # gufo-org's fork: neuhaus + LostVector's CI/descriptor tools, runtime-tunable DMA-BUF
+  # poll and retry sleeps, cable identity in node_desc, thunderbolt patch 0004
+  # (docs/GUFO_FORK.md).
   flake-file.inputs.donnerkeule = {
-    url = "github:neuhaus/donnerkeule";
+    url = "github:gufo-org/donnerkeule";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -127,6 +131,30 @@
         the usb4-link-kick timer, which resets a USB4 router whose cable has had no link
         for minutes (both hosts rebooted together). Enable it on one host of the pair only'';
 
+      options.fi.usb4-rdma.profiling = lib.mkEnableOption ''
+        the thunderbolt_ibverbs profiling build (TBV_PROFILING=1): the tbv_perf_wire
+        tracepoints (status_retry_sleep, prepare_retry_sleep, rnr_credit_wait, ...) used
+        to profile the exchange tail. Off in normal use'';
+
+      options.fi.usb4-rdma.devParams = lib.mkEnableOption ''
+        the thunderbolt_ibverbs development/tuning module parameters (TBV_DEV_PARAMS=1):
+        dmabuf_poll_control, nhi_interrupt_throttle_ns, native_tx_max_inflight,
+        dmabuf_post_burst, ... Their defaults are unchanged: nothing differs until one
+        is set in moduleOptions. dmabuf_poll_us, dmabuf_status_retry_us and
+        dmabuf_busy_retry_us need no devParams and are writable at runtime
+        (/sys/module/thunderbolt_ibverbs/parameters)'';
+
+      options.fi.usb4-rdma.moduleOptions = lib.mkOption {
+        type = with lib.types; attrsOf (oneOf [ bool int str ]);
+        default = { };
+        example = { dmabuf_poll_us = 25; };
+        description = ''
+          Extra thunderbolt_ibverbs module parameters, added to modprobe.d. They apply at
+          the next boot: the module is never reloaded on switch (never rmmod
+          thunderbolt_ibverbs on Linux 7.3). Development parameters need devParams.
+        '';
+      };
+
       options.fi.usb4-rdma.h2h = {
         enable = lib.mkEnableOption ''
           AMD's USB4 H2H Enhancement, applied at every boot by the usb4-h2h service before
@@ -141,25 +169,38 @@
           # thunderbolt_net takes a DMA ring per controller: without it the driver
           # gets all four rails, at the cost of the thunderbolt0/1 IP interfaces.
           blacklist.enable = true;
-          config.roce_netdev = "tbv0";
+          config = { roce_netdev = "tbv0"; } // cfg.moduleOptions;
           # nixpkgs gives every module a kmodigest certificate (<module>.ko.cer), which
           # kernel module aggregation concatenates into modules.cer. Upstream's package
           # installs the .ko by hand, so it has none: sign it here. No profiling build:
-          # its tracepoints only serve performance analysis.
+          # its tracepoints only serve performance analysis (fi.usb4-rdma.profiling).
           packageFor = kernelPackages:
             (kernelPackages.callPackage "${inputs.donnerkeule}/nix/module.nix" {
               source = inputs.donnerkeule.outPath;
-              enableProfiling = false;
+              enableProfiling = cfg.profiling;
             }).overrideAttrs (old: {
+              # The Makefiles take TBV_DEV_PARAMS ?= 0 from the environment.
+              env = (old.env or { }) // lib.optionalAttrs cfg.devParams { TBV_DEV_PARAMS = "1"; };
               nativeBuildInputs = old.nativeBuildInputs ++ [ kmodigest ];
               postInstall = (old.postInstall or "") + ''
                 kmodigest "$out/lib/modules/${kernelPackages.kernel.modDirVersion}/extra/thunderbolt_ibverbs.ko"
               '';
             });
+
+          # Boot-time check (thunderbolt-ibverbs-check.service, read-only debugfs): verbs
+          # registered and all four rails data_ready. Links train some seconds after the
+          # module loads (later still after usb4-h2h), hence the longer wait. It cannot
+          # see a wedged data path whose rails still report ready: only traffic does.
+          check = {
+            enable = true;
+            timeoutSeconds = 90;
+            minReadyRails = 4;
+          };
         };
 
         # Fixes for the in-tree thunderbolt driver on AMD NHIs, not in mainline yet:
-        # ~75 ms ring stalls and an XDomain use-after-free. They force a local kernel
+        # ~75 ms ring stalls, an XDomain use-after-free and stale XDomains after a
+        # domain removal. They force a local kernel
         # build. Drop them once the running kernel contains them (the build fails then).
         boot.kernelPatches = map (name: {
           inherit name;
@@ -168,6 +209,9 @@
           "0001-thunderbolt-Do-not-match-XDomain-responses"
           "0002-thunderbolt-Flush-the-ring-interrupt-status-clear"
           "0003-thunderbolt-Clear-the-ring-interrupt-status-in-ring_work"
+          # Unloading thunderbolt with peers connected no longer leaves stale XDomains.
+          # The other reasons not to rmmod it on Linux 7.3 still hold (herdr-nodes skill).
+          "0004-thunderbolt-Unregister-unplugged-XDomains-before-removing-the-domain"
         ];
 
         # ib_write_bw, ib_send_lat, ...: built against the usb4_rdma libibverbs provider.

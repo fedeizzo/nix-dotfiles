@@ -393,15 +393,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1795385236,
-        "narHash": "sha256-gUBN4MxHJX4O5GYtHITQqj++qc4GtnfaPX4lc9dCa5Y=",
-        "owner": "neuhaus",
+        "lastModified": 1797451584,
+        "narHash": "sha256-eCO+0VQBtXXSyih4LouGOJ7/MPhU3wSnbXLweWfgQFk=",
+        "owner": "gufo-org",
         "repo": "donnerkeule",
-        "rev": "0d38536259aba36563df7e8e831da7d35e6cb5b9",
+        "rev": "6f806dae38cf24a639beb95bf5f9ef7b6c655cff",
         "type": "github"
       },
       "original": {
-        "owner": "neuhaus",
+        "owner": "gufo-org",
         "repo": "donnerkeule",
         "type": "github"
       }
