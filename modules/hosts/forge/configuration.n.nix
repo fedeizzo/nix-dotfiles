@@ -27,7 +27,7 @@ in
 
   # GMKtec EVO-X2 (Sixunited AXB35-02 board): compute node, only llama-swap for now.
   # Ideas for growing it are in ./forge-ideas.md.
-  flake.modules.nixos.forge = {
+  flake.modules.nixos.forge = { pkgs, ... }: {
     imports = [
       inputs.self.modules.nixos.strix-halo
       inputs.self.modules.nixos.usb4-rdma
@@ -80,6 +80,21 @@ in
     # forge, not homelab, resets a router whose cable stays down: homelab (infra host)
     # never unbinds anything at runtime.
     fi.usb4-rdma.linkKick = true;
+
+    # The EVO-X2 BIOS exposes no PMF device (AMDI0105), so tuned's platform_profile has
+    # nothing to set and the SMU keeps the BIOS limits (85/120/85 W). Set homelab's
+    # "performance" limits (mW) through ryzen_smu instead. After usb4-h2h: both send SMU
+    # messages, never at the same time.
+    systemd.services.ryzenadj-limits = {
+      description = "Set STAPM/PPT power limits through ryzen_smu";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-modules-load.service" "usb4-h2h.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = "${pkgs.ryzenadj}/bin/ryzenadj --stapm-limit=120000 --slow-limit=140000 --fast-limit=160000";
+    };
 
     system.stateVersion = "26.11";
   };
