@@ -197,7 +197,8 @@
           fi
           echo "loaded srcversion $(cat /sys/module/$mod/srcversion)"
           for _ in $(seq 1 30); do
-            n=$(grep -l ACTIVE /sys/class/infiniband/usb4_rdma*/ports/1/state 2>/dev/null | wc -l)
+            # No device yet: grep fails, which set -e/pipefail must not turn into an exit.
+            n=$( (grep -l ACTIVE /sys/class/infiniband/usb4_rdma*/ports/1/state 2>/dev/null || true) | wc -l)
             [ "$n" -gt 0 ] && break
             sleep 1
           done
