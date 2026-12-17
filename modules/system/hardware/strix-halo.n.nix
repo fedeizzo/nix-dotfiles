@@ -73,6 +73,8 @@
 
       amdgpu.initrd.enable = true;
       cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+      # ryzen_smu: SMU/PM table access (/sys/kernel/ryzen_smu_drv).
+      cpu.amd.ryzen-smu.enable = true;
       graphics = {
         enable = true;
       };
