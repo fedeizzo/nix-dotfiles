@@ -8,7 +8,7 @@
 
   # GMKtec EVO-X5 Pro (Ryzen AI Max+ PRO 495 "Strix Halo", 192 GB): compute node
   # built like forge, only llama-swap for now. Runs on Wi-Fi only.
-  flake.modules.nixos.kronos = {
+  flake.modules.nixos.kronos = { pkgs, ... }: {
     imports = [
       inputs.self.modules.nixos.strix-halo
       inputs.self.modules.nixos.server
@@ -43,6 +43,18 @@
     fi.strix-halo.gpuMemoryGiB = 180;
     # llama-swap model budget: 187.9 GiB total, ~8 GiB left to the OS.
     fi.llama-swap.memoryBudgetGiB = 180;
+
+    # Same limits as forge (mW), set through ryzen_smu: the SMU otherwise keeps the BIOS limits.
+    systemd.services.ryzenadj-limits = {
+      description = "Set STAPM/PPT power limits through ryzen_smu";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-modules-load.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = "${pkgs.ryzenadj}/bin/ryzenadj --stapm-limit=120000 --slow-limit=140000 --fast-limit=160000";
+    };
 
     system.stateVersion = "26.11";
   };
