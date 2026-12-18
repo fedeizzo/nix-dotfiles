@@ -72,23 +72,23 @@ in
     # Download only: no llama-swap entry serves it yet.
     services.gufo-model-sync.models = [ "deepseek41-q2" ];
 
-    fi.usb4-rdma.address = "192.168.240.2/24";
-    # Board is an AXB35-02 (the one usb4-h2h was written for).
-    fi.usb4-rdma.h2h.enable = true;
+    hardware.gufo-usb4-rdma.address = "192.168.240.2/24";
+    # Board is an AXB35-02 (the one usb4-h2h was written for); in gufo's verifiedBoards.
+    hardware.gufo-usb4-rdma.h2h.enable = true;
     # tbv_perf tracepoints for #2098; idle cost is one static branch per exchange.
-    fi.usb4-rdma.profiling = true;
+    hardware.gufo-usb4-rdma.profiling = true;
     # forge, not homelab, resets a router whose cable stays down: homelab (infra host)
     # never unbinds anything at runtime.
-    fi.usb4-rdma.linkKick = true;
+    hardware.gufo-usb4-rdma.linkKick = true;
 
     # The EVO-X2 BIOS exposes no PMF device (AMDI0105), so tuned's platform_profile has
     # nothing to set and the SMU keeps the BIOS limits (85/120/85 W). Set homelab's
-    # "performance" limits (mW) through ryzen_smu instead. After usb4-h2h: both send SMU
+    # "performance" limits (mW) through ryzen_smu instead. After gufo-usb4-h2h: both send SMU
     # messages, never at the same time.
     systemd.services.ryzenadj-limits = {
       description = "Set STAPM/PPT power limits through ryzen_smu";
       wantedBy = [ "multi-user.target" ];
-      after = [ "systemd-modules-load.service" "usb4-h2h.service" ];
+      after = [ "systemd-modules-load.service" "gufo-usb4-h2h.service" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;

@@ -389,6 +389,7 @@
     "donnerkeule": {
       "inputs": {
         "nixpkgs": [
+          "gufo",
           "nixpkgs"
         ]
       },
@@ -894,16 +895,17 @@
     "gufo": {
       "inputs": {
         "audio-cpp": "audio-cpp",
+        "donnerkeule": "donnerkeule",
         "nixpkgs": "nixpkgs_9",
         "nixpkgs-rocm10": "nixpkgs-rocm10",
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797347055,
-        "narHash": "sha256-+DWyASrVcBwv9msOk8B/moYiJs9+Zn46MOAsM6fArws=",
+        "lastModified": 1797581656,
+        "narHash": "sha256-ZCGzTHqLu1NVovpeuGZX+wP5zEZSEQhH11DuK08rtDE=",
         "owner": "gufo-org",
         "repo": "gufo",
-        "rev": "8623ffde81499dfbca7548fcdf94df8fb732c845",
+        "rev": "36e0ae5cf9ec886e467cc5f22190e338e34c108a",
         "type": "github"
       },
       "original": {
@@ -2247,7 +2249,6 @@
         "disko": "disko",
         "dms": "dms",
         "dms-plugin-registry": "dms-plugin-registry",
-        "donnerkeule": "donnerkeule",
         "flake-file": "flake-file",
         "flake-parts": "flake-parts_2",
         "git-hooks-nix": "git-hooks-nix",

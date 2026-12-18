@@ -35,15 +35,17 @@ exposes them as ibverbs devices; one QP on any of them stripes across both cable
 Device names follow the USB4 domain (`usb4_rdma0`/`1` on one, `usb4_rdma5`/`6` on
 the other) and a name disappears when its cable is down: take the first device
 `ibv_devices` lists. The job must speak ibverbs (e.g. `gufo --tp-rdma-device
-<dev> --tp-control-token <secret>`, `ib_write_bw -d <dev> -x 1`). RoCE GIDs come
+<dev> --tp-token-file <file>`, `ib_write_bw -d <dev> -x 1`). RoCE GIDs come
 from the `tbv0` dummy netdev: 192.168.240.1 on homelab, 192.168.240.2 on forge.
-Bootstrap and control traffic goes over the tailnet on TCP 18515/18516; either
-host can be the server, no other machine can reach those ports.
+Setup traffic goes over the tailnet: perftest on TCP 18515 (either host can be
+the server), a gufo pair on rank 0's `--tp-bind` port and the next two (rank 0
+on forge, `--tp-bind 100.64.0.3:29630`, so 29630-29632). No other machine can
+reach those ports.
 
 homelab is the infrastructure host (tailnet coordinator, DNS, reverse proxy,
 databases). Cap a heavy job there (`systemd-run --user -p MemoryMax=...`, or a GPU
-memory limit) so it cannot starve those services. `usb4-status` (read-only) shows
-each cable's speed. Never `rmmod thunderbolt*`, start the `usb4-h2h` unit, or
+memory limit) so it cannot starve those services. `gufo-usb4-status` (read-only) shows
+each cable's speed. Never `rmmod thunderbolt*`, start the `gufo-usb4-h2h` unit, or
 unbind/reset the USB4 controllers on either host: on Linux 7.3 that leaves the
 cable dead until a reboot and can hang the machine. A cable at 10 Gb/s per lane
 needs a replug; tell the user.

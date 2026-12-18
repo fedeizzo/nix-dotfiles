@@ -378,7 +378,8 @@ it holds the Headscale database and server keys. Without it every device must lo
 
 ## USB4 H2H Hang at Boot
 
-The `usb4-h2h` service (`modules/system/hardware/usb4-rdma.n.nix`) sends a message to the
+The `gufo-usb4-h2h` service (gufo's `nixosModules.usb4-rdma`, set up in
+`modules/system/hardware/usb4-rdma.n.nix`) sends a message to the
 SMU at every boot, about 1 s into stage 2 and before the thunderbolt driver loads, then
 resets the USB4 routers. A wrong SMU message can hang the machine.
 
@@ -391,7 +392,7 @@ The SP5100 watchdog (loaded in the initrd, armed by systemd) resets it after 30 
    `/persist/var/lib/usb4-h2h/attempt` left by the unfinished attempt. The link then runs at
    about 40-46 Gb/s instead of 65-70.
 3. If it still hangs, at the systemd-boot menu press `e` and add
-   `systemd.mask=usb4-h2h.service` to the kernel command line (thunderbolt is then pulled
+   `systemd.mask=gufo-usb4-h2h.service` to the kernel command line (thunderbolt is then pulled
    in by thunderbolt_ibverbs and typec, without H2H).
 4. Once the cause is known (a BIOS update, typically), remove the marker and reboot:
    ```bash
@@ -400,9 +401,11 @@ The SP5100 watchdog (loaded in the initrd, armed by systemd) resets it after 30 
    ```
 
 A BIOS update needs no recovery: the service only runs on the board/BIOS versions in
-`h2hVerified` and logs "not verified" otherwise. To verify a new version, add it there,
-deploy and reboot: the module sends the SMU's test message first and stops unless it gets
-the expected answer. Check `usb4-status` afterwards.
+`hardware.gufo-usb4-rdma.h2h.verifiedBoards` (gufo's defaults list both boards) and logs
+"not verified" otherwise. To verify a new version, add it there (the list replaces the
+defaults: keep the other board), deploy and reboot: the module sends the SMU's test
+message first and stops unless it gets the expected answer. Check `gufo-usb4-status`
+afterwards.
 
 H2H is never applied at runtime: on Linux 7.3, unbinding or unloading the USB4 driver while
 the peer is connected leaves the peer's XDomain behind, and that cable stays down until a
@@ -410,14 +413,14 @@ reboot. Do not unbind, reset or `rmmod` the thunderbolt stack by hand on either 
 
 ## USB4 Cable Down or Slow
 
-`usb4-status` (read-only) shows each cable's partner, speed and lanes.
+`gufo-usb4-status` (read-only) shows each cable's partner, speed and lanes.
 
 - **`STALE XDomain`**: left by an unbind/reset with the peer connected. Reboot this host.
 - **`10.0 Gb/s x2`** instead of `20.0 Gb/s x2`: the link trained down (Gen 2). Router
   resets and reboots do not fix it. Unplug that cable and plug it back in.
-- **No entry for a cable**: `usb4-link-kick` on forge resets forge's router once that cable
+- **No entry for a cable**: `gufo-usb4-link-kick` on forge resets forge's router once that cable
   has had no link for 4 min (5 min or more after boot), up to 3 times per boot; see
-  `journalctl -u usb4-link-kick` on forge.
+  `journalctl -u gufo-usb4-link-kick` on forge.
   If it stays down, reboot either host, or replug the cable.
 
 ## InfluxDB Data Corruption
