@@ -1,6 +1,8 @@
-# AGENTS.md — Module Architecture Guide
+# AGENTS.md
 
-This document describes the flake module system for LLM/agent navigation.
+Rules for agents working in this repository, and the module architecture. Documentation for
+humans and agents is indexed in [docs/README.md](docs/README.md); its writing rules are in
+[docs/AGENTS.md](docs/AGENTS.md).
 
 ## Version Control (Jujutsu)
 
@@ -24,20 +26,20 @@ This document describes the flake module system for LLM/agent navigation.
 - `rg` respects `.gitignore` and auto-excludes `.git/`, but `.jj/`, `.codegraph/`, `.pytest_cache/`, and `.ropeproject/` are NOT ignored and must be excluded explicitly on every search.
 - Prefer searching `modules/` directly when the scope is known.
 
-## Top-Level Pattern
+## Module Architecture
 
-Every module file under `modules/` declares:
+`flake.nix` uses flake-parts with import-tree: every `.nix` file under `modules/` is loaded as a
+flake-parts module, with no registration. Each file declares:
 
-1. **`flake-file.inputs.<name>`** — external flake references
-2. **`flake.modules.<platform>.<name>`** — the actual module definition
+1. **`flake-file.inputs.<name>`**: the external flakes it needs. `flake.nix` is generated from
+   these (`gen-flake`); never edit `flake.nix` by hand.
+2. **`flake.modules.<platform>.<name>`**: the module itself.
 
 ```nix
-# Example: modules/apps/voxtype.h.nix
+# modules/apps/voxtype.h.nix
 {
-  # 1. External flake input
-  flake-file.inputs.voxtype.url = "github:peteonrails/voxtype/v1.0.0-rc1";
+  flake-file.inputs.voxtype.url = "github:peteonrails/voxtype/v1.1.1-rc4";
 
-  # 2. Platform-specific modules
   flake.modules.homeManager.voxtype = { pkgs, inputs, ... }: {
     imports = [ inputs.voxtype.homeManagerModules.default ];
     programs.voxtype = { enable = true; /* ... */ };
@@ -45,130 +47,89 @@ Every module file under `modules/` declares:
 }
 ```
 
-## File Locations
-
-| Path | Purpose |
-|------|---------|
-| `modules/apps/` | Desktop apps (voxtype, zed, ghostty, etc.) |
-| `modules/apps/desktop-environment/` | Niri, DMS, keybindings |
-| `modules/services/` | Server services (traefik, postgres, immich, etc.) |
-| `modules/home/` | Home-manager specific modules |
-| `modules/infra/` | Infrastructure (backrest, blocky, etc.) |
-| `modules/observability/` | Monitoring (gatus, glance, grafana, prometheus) |
-| `modules/security/` | Authentik, etc. |
-| `modules/system/` | NixOS system config (boot, disk, networking, etc.) |
-| `modules/hosts/` | Per-host configurations (oven, homelab, etc.) |
-
-## Module Types
-
-Three entry points per module:
-
 | Key | Platform | Purpose |
 |-----|----------|---------|
 | `flake.modules.nixos.<name>` | NixOS | System-level config |
 | `flake.modules.homeManager.<name>` | Home Manager | User-level config |
-| `flake.modules.darwin.<name>` | macOS | Darwin config |
+| `flake.modules.darwin.<name>` | macOS | nix-darwin config |
 
-Each receives `{ pkgs, lib, inputs, config, username, ... }`.
+Modules receive `{ pkgs, pkgs-unstable, lib, inputs, config, username, hostname, ... }`. One
+feature can define several platforms in one file (`.nh.nix`). A module does nothing until a host
+or user imports it.
+
+## File Locations
+
+| Path | Purpose |
+|------|---------|
+| `modules/hosts/<host>/` | Host configurations: `configuration.n.nix`, `system/`, `users/` |
+| `modules/system/` | NixOS system config (boot, storage, networking, nix, security, users) |
+| `modules/services/` | homelab services: `infra/`, `apps/`, `ai-workflows/`, `observability/`, `security/`, `home/` |
+| `modules/apps/` | Desktop apps; `desktop-environment/` holds Niri and DMS |
+| `modules/cli/` | Shell and CLI tools |
+| `modules/dev/` | Development and AI tooling |
+| `modules/profiles/{personal,work}/` | `profile-personal` / `profile-work`: settings that differ per profile |
+| `modules/core/` | Shared helpers (`lib.nix`) and base Home Manager modules |
+| `modules/system/nix/flake/` | Flake outputs: devshell, deploy-rs nodes, git hooks, topology |
+
+Hosts:
+
+| Host | Output | File |
+|------|--------|------|
+| homelab | `nixosConfigurations.homelab` | `modules/hosts/homelab/configuration.n.nix` |
+| forge | `nixosConfigurations.forge` | `modules/hosts/forge/configuration.n.nix` |
+| kronos | `nixosConfigurations.kronos` | `modules/hosts/kronos/configuration.n.nix` |
+| oven (x1-nano) | `nixosConfigurations.oven` | `modules/hosts/x1-nano.d/configuration.n.nix` |
+| MacBook | `darwinConfigurations.COMP-LNY95W42WQ` | `modules/hosts/macbook.d/configuration.nix` |
+| work workspace | `homeConfigurations."bits@datadog-workspace"` | `modules/hosts/datadog-workspace/configuration.h.nix` |
 
 ## Composing Modules
 
-### Hosts (NixOS)
-
-Hosts under `modules/hosts/` import modules and build configurations:
+A host defines its configuration and a module of the same name that imports features:
 
 ```nix
 # modules/hosts/x1-nano.d/configuration.n.nix
-{
-  flake.nixosConfigurations.oven = inputs.nixpkgs.lib.nixosSystem {
-    modules = [
-      self.modules.nixos.x1-nano
-    ];
-  };
+flake.nixosConfigurations.oven = inputs.nixpkgs.lib.nixosSystem {
+  modules = [ self.modules.nixos.x1-nano ];
+};
 
-  flake.modules.nixos.x1-nano = { modulesPath, ... }: {
-    imports = [
-      inputs.self.modules.nixos.boot
-      inputs.self.modules.nixos.networking
-      inputs.self.modules.nixos.desktop-environment
-      # ...
-    ];
-  };
-}
-```
-
-### Home Manager Users
-
-Individual users import modules via `inputs.self.modules.homeManager`:
-
-```nix
-# modules/hosts/x1-nano.d/users/oven.n.nix
-users.${username} = {
-  imports = with inputs.self.modules.homeManager; [
-    desktop-environment
-    voxtype
-    zed
-    git
+flake.modules.nixos.x1-nano = {
+  imports = [
+    inputs.self.modules.nixos.boot
+    inputs.self.modules.nixos.networking
     # ...
   ];
 };
 ```
 
-## Adding a New Module
+Users import Home Manager modules by name:
 
-1. Create `modules/apps/<name>.h.nix` (or `system/`, `services/`, etc.)
-2. Follow the module pattern:
-   - Declare `flake-file.inputs.<name>.url = "github:..."`
-   - Define `flake.modules.homeManager.<name>` (or nixos/darwin)
-   - Import external flake's module: `imports = [ inputs.<name>.homeManagerModules.default ]`
-   - Set config: `programs.<name> = { enable = true; /* ... */ };`
+```nix
+# modules/hosts/x1-nano.d/users/oven.n.nix
+users.${username}.imports = with inputs.self.modules.homeManager; [
+  desktop-environment
+  voxtype
+  zed
+  # ...
+];
+```
+
+Services on homelab also declare an `fi.services` entry, which drives Traefik, DNS, the dashboard,
+uptime checks, persistence and backups. See [docs/adding-a-module.md](docs/adding-a-module.md).
 
 ## Naming Conventions
 
 | Suffix | Meaning |
 |--------|---------|
-| `.h.nix` | Home Manager module (most common) |
+| `.h.nix` | Home Manager module |
 | `.n.nix` | NixOS module |
-| `.nh.nix` | Both NixOS + Home Manager |
+| `.nh.nix` | Both NixOS and Home Manager |
 | `.d.nix` | Darwin module |
+| `<name>-<scope>-secrets.yaml` | sops file; the scope picks the age key ([docs/secrets.md](docs/secrets.md)) |
 
-## Key Files to Know
+## Documentation
 
-| File | Purpose |
-|------|---------|
-| `flake.nix` | Top-level flake definition |
-| `modules/hosts/x1-nano.d/configuration.n.nix` | Main host config |
-| `modules/hosts/x1-nano.d/users/oven.n.nix` | User config for 'oven' |
-| `modules/apps/desktop-environment/desktop-environment.nh.nix` | Niri/DMS setup |
-| `docs/MODULES.md` | Detailed module reference |
-
-## Common Patterns
-
-### Importing an External Flake Module
-
-```nix
-flake.modules.homeManager.<name> = { pkgs, inputs, ... }: {
-  imports = [ inputs.<external-flake>.homeManagerModules.default ];
-  programs.<name> = { /* config */ };
-};
-```
-
-### Adding a Package
-
-```nix
-flake.modules.homeManager.<name> = { pkgs, ... }: {
-  home.packages = [ pkgs.<package> ];
-};
-```
-
-### System Service
-
-```nix
-flake.modules.nixos.<name> = { config, pkgs, ... }: {
-  services.<name> = {
-    enable = true;
-    port = 8080;
-    # ...
-  };
-};
-```
+- Update the page that owns a behavior in the same change ([docs/AGENTS.md](docs/AGENTS.md)).
+- Open ideas go in [docs/backlog.md](docs/backlog.md); rationale in
+  [docs/decisions.md](docs/decisions.md).
+- Notes for one host or module stay next to its code, such as
+  `modules/hosts/homelab/DISASTER_RECOVERY.md`.

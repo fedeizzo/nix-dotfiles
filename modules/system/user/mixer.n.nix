@@ -17,9 +17,7 @@
 
       users.mixer = {
         imports = with inputs.self.modules.homeManager; [
-          # aichat
           # nono
-          # fence
           antigravity
           codex
           claude

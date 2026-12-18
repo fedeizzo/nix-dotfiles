@@ -1,6 +1,6 @@
 # Headscale: self-hosted Tailscale control server for the personal tailnet.
 # Exposed through Traefik at headscale.fedeizzo.dev, login through Authentik OIDC.
-# Migration plan: plan.md at the repo root.
+# Overview: docs/network.md.
 {
   flake.modules.nixos.headscale = { config, lib, pkgs, pkgs-unstable, ... }:
     let

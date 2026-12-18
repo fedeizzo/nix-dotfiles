@@ -8,7 +8,7 @@
 #   - DNS (dns-updater): <svc>.fedeizzo.dev → its audience IP.
 # So the tailnet itself decides who reaches which IP; Traefik only routes. Processes and
 # host-network containers on homelab reach the same IPs locally (lo), without the tailnet.
-# Migration plan: plan.md at the repo root.
+# Overview: docs/network.md.
 {
   flake.modules.nixos.tailnet-access = { config, lib, pkgs, ... }:
     let

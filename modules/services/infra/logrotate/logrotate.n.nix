@@ -27,12 +27,6 @@
             # systemctl kill -s USR1 auditd
           '';
         };
-        "/var/log/pan/pan.log" = {
-          size = "10M";
-          rotate = 5;
-          missingok = true;
-          notifempty = true;
-        };
       };
     };
   };

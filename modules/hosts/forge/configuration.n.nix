@@ -26,7 +26,7 @@ in
   };
 
   # GMKtec EVO-X2 (Sixunited AXB35-02 board): compute node, only llama-swap for now.
-  # Ideas for growing it are in ./forge-ideas.md.
+  # Ideas for growing it are in docs/backlog.md.
   flake.modules.nixos.forge = { pkgs, ... }: {
     imports = [
       inputs.self.modules.nixos.strix-halo

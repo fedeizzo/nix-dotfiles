@@ -8,18 +8,6 @@
 {
   flake-file.inputs.voxtype.url = "github:peteonrails/voxtype/v1.1.1-rc4";
 
-  flake.modules.darwin.voxtype = { self, config, pkgs, username, ... }: {
-    home-manager.users.${username}.imports = [
-      self.modules.homeManager.voxtype
-    ];
-  };
-
-  flake.modules.nixos.voxtype = { self, config, pkgs, username, ... }: {
-    home-manager.users.${username}.imports = [
-      self.modules.homeManager.voxtype
-    ];
-  };
-
   flake.modules.homeManager.voxtype = { config, pkgs, inputs, lib, ... }: let
     meetingToggle = pkgs.writeShellApplication {
       name = "voxtype-meeting";

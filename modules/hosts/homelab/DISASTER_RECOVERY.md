@@ -104,21 +104,23 @@ shutdown -h now
 
 ---
 
-## Running the Installation Script
+## Installing and Restoring
 
-After the old system is shut down, boot from NixOS ISO on new hardware and run:
+After the old system is shut down:
 
-```bash
-sudo scripts/installation/framework-desktop.sh
-```
+1. Install homelab on the new hardware with nixos-anywhere, following
+   [docs/install.md](../../../docs/install.md). Put homelab's sops age key (from Bitwarden,
+   `sops-age-keys-homelab`) in `~/homelab-extra/var/lib/sops/keys.txt` so the first boot can decrypt
+   the restic credentials. Leave the data disk out (below).
+2. After the first boot, stop the services and restore `/persist` from the latest snapshot. The
+   backed-up paths are absolute (`/persist/...`), so restore to `/`:
 
-The script will:
+   ```bash
+   restic-backblaze restore latest --target /
+   ```
 
-1. Fetch SOPS keys from Bitwarden
-2. Fetch restic credentials
-3. Partition and install NixOS
-4. Restore `/persist` from backup
-5. Optionally restore `/games` and `/home/media` from external SSD
+3. Reboot, so every service starts from the restored state.
+4. Optionally restore `/games` and `/home/media` from the external SSD.
 
 ### Secondary data disk (`/data`)
 
@@ -127,7 +129,7 @@ keyfile `/persist/etc/luks/data.key`, `destroy = false`). Because of it, `disko-
 with only `--disk main ...` aborts at eval with `No device passed for disk 'data'`.
 Nothing is touched when that happens.
 
-- **Do not** just add `--disk data ...` to the install script. disko then formats and
+- **Do not** install with the data disk in the config. disko then formats and
   opens that disk too, and it fails without the keyfile on the installer.
 - Install with the data disk left out: temporarily drop `disko.devices.disk.data` from
   `modules/hosts/homelab/system/disko.n.nix` (or disconnect the drive).
@@ -140,7 +142,7 @@ Nothing is touched when that happens.
 
 ## Post-Restore Issues and Recovery
 
-Quick reference for issues after running `scripts/installation/framework-desktop.sh`.
+Quick reference for issues after a restore.
 
 ## Pre-Flight Checks
 

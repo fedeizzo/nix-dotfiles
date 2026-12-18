@@ -2,7 +2,7 @@
   # Generic `fi.mcp.servers` option: runs stdio MCP servers as hardened systemd
   # units, each wrapped by mcp-proxy so it is reachable over streamable HTTP
   # (`/mcp`) and SSE (`/sse`). Server definitions live in ./mcp.n.nix.
-  # Endpoints are internal only for now; see ./TODO.md for the Authentik OAuth plan.
+  # Endpoints are internal only for now; see docs/backlog.md for the Authentik OAuth plan.
   flake.modules.nixos.fi-mcp = { config, lib, pkgs, ... }:
     let
       inherit (lib) mkOption types;

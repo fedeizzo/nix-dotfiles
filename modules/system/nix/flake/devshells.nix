@@ -127,30 +127,6 @@
             category = "📁 Repository administration";
           }
           {
-            help = "💻 CAUTION: Erase disk and perform a clean install on the Thinkpad X1 Nano.";
-            name = "erase-disk-and-install-x1."; # long command to prevent accidental use
-            command = builtins.readFile ../../../../scripts/installation/x1-nano.sh;
-            category = "💿 System installation";
-          }
-          {
-            help = "🍓 CAUTION: Erase disk and perform a clean install on the Raspberry Pi 4.";
-            name = "erase-disk-and-install-raspberry"; # long command to prevent accidental use
-            command = builtins.readFile ../../../../scripts/installation/raspberry.sh;
-            category = "💿 System installation";
-          }
-          {
-            help = "💾 Build an ISO SD Card image for the Raspberry Pi 4.";
-            name = "build-raspberry-iso-sd-card"; # long command to prevent accidental use
-            command = builtins.readFile ../../../../scripts/build_raspberry_iso_sd_card.sh;
-            category = "💿 System installation";
-          }
-          {
-            help = "💻 CAUTION: Erase disk and perform a clean install on the Dell XPS 9510.";
-            name = "erase-disk-and-install-xps"; # long command to prevent accidental use
-            command = builtins.readFile ../../../../scripts/installation/xps-9510.sh;
-            category = "💿 System installation";
-          }
-          {
             help = "🐍 Run the python validation script to check dendritic module aspects.";
             name = "validate-aspects";
             command = "python3 scripts/validate-aspects.py \"$@\"";
@@ -173,7 +149,6 @@
         packages = with pkgs; [
           sops
           deploy-rs
-          mdbook
           python3
           stdenv.cc
 

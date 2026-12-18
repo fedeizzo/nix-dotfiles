@@ -88,11 +88,8 @@ in
       # inputs.self.modules.nixos.neo4j
       inputs.self.modules.nixos.net-worth
       inputs.self.modules.nixos.nextcloud
-      inputs.self.modules.nixos.nix-dotfiles-docs
       inputs.self.modules.nixos.ntfy
       inputs.self.modules.nixos.open-webui
-      inputs.self.modules.nixos.apps-pan
-      inputs.self.modules.nixos.apps-pan-config
       inputs.self.modules.nixos.paperless
       inputs.self.modules.nixos.postgres
       inputs.self.modules.nixos.prometheus

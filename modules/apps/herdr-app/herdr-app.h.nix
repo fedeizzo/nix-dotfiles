@@ -17,14 +17,6 @@
     flake = false;
   };
 
-  # The Collie panel and bridge are a separate import: hosts that only want the
-  # app (work laptop) take herdr-app alone. herdr-app already wraps herdr-core
-  # into its PATH, so nothing here depends on Collie.
-  flake.modules.homeManager.herdr-app-collie = { inputs, config, ... }: {
-    imports = [ inputs.self.modules.homeManager.collie ];
-    xdg.configFile."herdr-app/mods/collie".source = config.fi.collie.modSource;
-  };
-
   flake.modules.homeManager.herdr-app = { pkgs, lib, inputs, config, ... }:
     let
       usage = config.fi.herdr-app.usageLimits;

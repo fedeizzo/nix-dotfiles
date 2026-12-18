@@ -1,0 +1,73 @@
+# Decisions
+
+Why the setup looks the way it does, one short entry per choice. Earlier designs, essays and
+tutorials were removed from `docs/`; find them in the version control history.
+
+## Dendritic modules with flake-parts
+
+Every file under `modules/` is a flake-parts module loaded by import-tree, and declares its own
+inputs (`flake-file.inputs`) and its NixOS, Home Manager or Darwin modules. A feature lives in one
+file across platforms, and hosts compose features by name instead of by path. `flake.nix` is
+generated from the modules.
+
+## Ephemeral root with impermanence
+
+The root btrfs subvolume is wiped at every boot ("erase your darlings"); only paths listed through
+impermanence survive under `/persist`. State nobody declared disappears, so the configuration stays
+the full description of the machine. Services declare what they keep in `fi.services.toPersist`.
+
+## LUKS unlocked by the TPM
+
+Disks are LUKS-encrypted and unlocked by the TPM (PCR 7) so servers reboot unattended; the PiKVM
+covers passphrase entry when the TPM refuses. Without Secure Boot, PCR 7 gives little protection
+against physical access (see [backlog](backlog.md#boot-hardening)).
+
+## nixos-anywhere and disko for installs
+
+Hosts are installed over SSH from another machine with the disk layout declared in disko, instead of
+per-host install scripts. The same configuration describes the partitions, the install and every
+later deploy.
+
+## deploy-rs with magic rollback
+
+Servers are deployed from the repository with deploy-rs, built on the target. Magic rollback undoes
+a change that cuts off SSH, so a bad network change doesn't need the console.
+
+## sops-nix for secrets
+
+Secrets are encrypted in the repository next to the module that uses them, with one age key per
+scope. The repository stays the single source of the configuration, and secrets never enter the Nix
+store in clear. Server hosts share homelab's key so one key opens every server file.
+
+## One `fi.services` entry per service
+
+A service declares itself once; Traefik routers, DNS records, Glance, Gatus, persistence and backups
+are derived from that entry, so they can't drift apart.
+
+## Headscale instead of a WireGuard hub
+
+Headscale replaced a single WireGuard interface that was trusted on homelab, where any peer reached
+every port. The tailnet gives per-user and per-tag ACLs with default deny, encrypts server-to-server
+traffic, and lets a friend reach one service without seeing the rest. Accepted risks: no Tailnet
+Lock, and a node that restarts while homelab is down can't fetch its peers until homelab is back.
+
+## Audiences: access decided by the tailnet
+
+Internal services are grouped by who may use them, each group on its own IP. Headscale grants
+decide who reaches which IP; Traefik only routes. Access control doesn't depend on Traefik or on
+each service getting its own auth right.
+
+## No MagicDNS on the nodes
+
+Servers find each other through `/etc/hosts`, and internal service names are public DNS records
+pointing at tailnet-only IPs. No host's DNS depends on tailscaled being up.
+
+## Hosted Tailscale as a rescue path
+
+The PiKVM stays on a separate hosted Tailscale tailnet, so it's reachable when homelab, and with it
+Headscale, is down.
+
+## Documentation as Markdown in the repository
+
+Docs are plain Markdown next to the code, read on GitHub or by agents, instead of a generated
+website. Rules: [docs/AGENTS.md](AGENTS.md).

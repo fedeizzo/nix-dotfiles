@@ -6,7 +6,7 @@
 #                    (open the printed URL and log in through Authentik)
 #   on homelab:      headscale nodes tag -i <id> -t tag:server      # homelab: tag:server,tag:homelab
 # Full steps: modules/hosts/homelab/DISASTER_RECOVERY.md ("Server Not on the Tailnet").
-# Migration plan: plan.md at the repo root.
+# Overview: docs/network.md.
 {
   flake.modules.nixos.tailscale-server = {
     services.tailscale = {

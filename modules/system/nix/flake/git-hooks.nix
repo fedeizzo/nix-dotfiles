@@ -50,7 +50,6 @@
               excludes = [
                 "hosts/xps-9510/system/networking.nix"
                 "hosts/xps-9510-homelab/system/networking.nix"
-                "hosts/raspberry/system/networking.nix"
               ];
             };
             typos = {
