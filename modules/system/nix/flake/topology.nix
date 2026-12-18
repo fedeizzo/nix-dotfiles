@@ -20,6 +20,9 @@
               ;
           in
           {
+            # The services overview repeats every service already listed on homelab's card.
+            renderers.elk.overviews.services.enable = false;
+
             nodes = {
               internet = mkInternet {
                 connections = mkConnection "router" "wan1";

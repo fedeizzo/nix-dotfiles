@@ -1,11 +1,8 @@
-{ config, ... }:
-
 {
-  flake.modules.nixos.x1-nano = { inputs, ... }: {
+  flake.modules.nixos.x1-nano = { config, inputs, ... }: {
     imports = [ inputs.nix-topology.nixosModules.default ];
     topology.self = {
       name = "Oven";
-      deviceType = "device";
       hardware.info = "X1 Nano 6th Gen";
       icon = "devices.laptop";
 
