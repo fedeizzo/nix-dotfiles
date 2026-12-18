@@ -8,6 +8,25 @@
     imports = [
       inputs.nixos-hardware.nixosModules.framework-desktop-amd-ai-max-300-series
 
+      # ryzen_smu: SMU/PM table access (/sys/kernel/ryzen_smu_drv). Same as
+      # hardware.cpu.amd.ryzen-smu.enable, with a patched package: upstream (d298366) knows PM
+      # table 0x64010C and 0x64020C only, and kronos (PRO 495, SMU v100.129.0) reports
+      # 0x64020E. Without a known version the PM table is disabled and ryzenadj fails to init.
+      # Same size as 0x64020C, not published by AMD: check `ryzenadj --info` reads back the
+      # limits set by ryzenadj-limits.
+      ({ config, ... }: let
+        ryzen-smu = config.boot.kernelPackages.ryzen-smu.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            substituteInPlace smu.c --replace-fail "    case 0x64020C:" "    case 0x64020C:
+                case 0x64020E:"
+          '';
+        });
+      in {
+        boot.kernelModules = [ "ryzen-smu" ];
+        boot.extraModulePackages = [ ryzen-smu ];
+        environment.systemPackages = [ ryzen-smu ];
+      })
+
       # GPU share of the unified memory, per host (boards ship with 128 or 192 GB).
       ({ config, lib, ... }:
         let
@@ -73,8 +92,6 @@
 
       amdgpu.initrd.enable = true;
       cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
-      # ryzen_smu: SMU/PM table access (/sys/kernel/ryzen_smu_drv).
-      cpu.amd.ryzen-smu.enable = true;
       graphics = {
         enable = true;
       };
