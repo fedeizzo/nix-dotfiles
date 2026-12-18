@@ -1,25 +1,10 @@
-{ inputs, self, ... }:
+{ inputs, self, lib, config, ... }:
 
 {
-  flake.deploy.nodes = {
-    homelab = {
-      hostname = "homelab";
-      sshUser = "root";
-      sudo = "doas -u";
-      sshOpts = [ ];
-      magicRollback = true;
-      autoRollback = true;
-      fastConnection = false;
-      remoteBuild = true;
-      profiles.system = {
-        user = "root";
-        path = inputs.deploy-rs.lib.x86_64-linux.activate.nixos
-          self.nixosConfigurations.homelab;
-      };
-    };
-
-    forge = {
-      hostname = "forge";
+  # One deploy-rs node per server in the fleet constants (modules/core/fleet.nix).
+  flake.deploy.nodes = lib.mapAttrs
+    (name: server: {
+      hostname = name;
       sshUser = "root";
       sshOpts = [ ];
       magicRollback = true;
@@ -29,23 +14,8 @@
       profiles.system = {
         user = "root";
         path = inputs.deploy-rs.lib.x86_64-linux.activate.nixos
-          self.nixosConfigurations.forge;
+          self.nixosConfigurations.${name};
       };
-    };
-
-    kronos = {
-      hostname = "kronos";
-      sshUser = "root";
-      sshOpts = [ ];
-      magicRollback = true;
-      autoRollback = true;
-      fastConnection = true;
-      remoteBuild = true;
-      profiles.system = {
-        user = "root";
-        path = inputs.deploy-rs.lib.x86_64-linux.activate.nixos
-          self.nixosConfigurations.kronos;
-      };
-    };
-  };
+    } // server.deploy)
+    config.fleet.servers;
 }

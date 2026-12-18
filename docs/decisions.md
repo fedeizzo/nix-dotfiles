@@ -8,7 +8,11 @@ tutorials were removed from `docs/`; find them in the version control history.
 Every file under `modules/` is a flake-parts module loaded by import-tree, and declares its own
 inputs (`flake-file.inputs`) and its NixOS, Home Manager or Darwin modules. A feature lives in one
 file across platforms, and hosts compose features by name instead of by path. `flake.nix` is
-generated from the modules.
+generated from the modules. The design follows
+[Dendritic Design with Flake Parts](https://github.com/Doc-Steve/dendritic-design-with-flake-parts);
+its [wiki](https://github.com/Doc-Steve/dendritic-design-with-flake-parts/wiki) names the aspect
+patterns (simple, multi context, inheritance, conditional, collector, constants, DRY, factory)
+that features are built from.
 
 ## Ephemeral root with impermanence
 

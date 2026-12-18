@@ -1,32 +1,10 @@
 { inputs, self, ... }:
 
-let
-  system-overlays = {
-    default = import ../../../overlays {
-      inherit inputs;
-    };
-    nix-topology = inputs.nix-topology.overlays.default;
-  };
-in
 {
-  flake.nixosConfigurations.oven = inputs.nixpkgs.lib.nixosSystem rec {
-    system = "x86_64-linux";
-
-    specialArgs = rec {
-      inherit inputs self;
-      hostname = "oven";
-      username = "oven";
-      pkgs-unstable = import inputs.nixpkgs-unstable {
-        inherit system;
-        config.allowUnfree = true;
-      };
-
-      inherit system-overlays;
-    };
-
-    modules = [
-      self.modules.nixos.x1-nano
-    ];
+  flake.nixosConfigurations.oven = self.lib.mkNixos {
+    hostname = "oven";
+    username = "oven";
+    module = "x1-nano";
   };
 
   flake.modules.nixos.x1-nano = { modulesPath, ... }: {

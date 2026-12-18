@@ -48,8 +48,8 @@
           # over the tailnet, the data over USB4 (see usb4-rdma.n.nix). The exchange is
           # unauthenticated, so only forge may dial it. homelab to forge (perftest, and the
           # gufo pair's rank 0 --tp-bind ports 29630-29632 on forge) is covered by the
-          # tag:homelab rule above. forge's IPs as in networking.n.nix.
-          { src = [ "100.64.0.3/32" "fd7a:115c:a1e0::3/128" ]; dst = [ "tag:homelab" ]; ip = [ "tcp:18515" ]; }
+          # tag:homelab rule above. forge's IPs from the fleet constants (modules/core/fleet.nix).
+          { src = [ "${config.fi.fleet.forge.ipv4}/32" "${config.fi.fleet.forge.ipv6}/128" ]; dst = [ "tag:homelab" ]; ip = [ "tcp:18515" ]; }
         ]
         # Internal services (Traefik on the audience IPs): owner → every audience, each group →
         # the audiences it belongs to. Only tcp:443.

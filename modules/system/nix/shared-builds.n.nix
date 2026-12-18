@@ -6,7 +6,7 @@
   flake.modules.nixos.shared-builds = { config, lib, hostname, ... }:
     let
       # Peers are reached over the tailnet by MagicDNS name (tailscale-server module).
-      peers = lib.filter (name: name != hostname) [ "homelab" "forge" "kronos" ];
+      peers = lib.filter (name: name != hostname) (lib.attrNames config.fi.fleet);
       harmoniaPort = toString 5000;
     in
     {

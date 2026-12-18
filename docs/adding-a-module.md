@@ -20,6 +20,24 @@ registration. A module does nothing until a host or user imports it.
 
 After adding a `flake-file.inputs` line, run `gen-flake` (see [operations](operations.md)).
 
+## Picking an aspect pattern
+
+Features follow the aspect patterns of
+[Dendritic Design with Flake Parts](https://github.com/Doc-Steve/dendritic-design-with-flake-parts/wiki/Dendritic_Aspects).
+Before writing one, pick the pattern that fits:
+
+| Pattern | Use it when | Example here |
+| --- | --- | --- |
+| Simple | One feature, one or more platforms, no dependencies | `modules/cli/git.h.nix` |
+| Multi context | A NixOS or Darwin feature also needs Home Manager config | `modules/apps/vicinae/vicinae.nhd.nix` |
+| Inheritance | Building on existing features | `modules/dev/ai-tools.h.nix` (`ai-light` + `ai-heavy`) |
+| Conditional | Parts depend on the platform or another option | `modules/profiles/personal/herdr-app.h.nix` |
+| Collector | Several files add to one aspect | `profile-personal` in `modules/profiles/personal/` |
+| Constants | Values shared by many features | `fleet` in `modules/core/fleet.nix` |
+| Factory | Building aspects from parameters | `mkNixos` in `modules/core/lib.nix` |
+
+A service on homelab also adds an `fi.services` entry (below): many aspects read that one list.
+
 ## Server services and `fi.services`
 
 Every service on homelab adds an entry to `fi.services` (`modules/services/fi-services.n.nix`).
@@ -61,11 +79,14 @@ Anything under the ephemeral root that the service writes and needs after a rebo
 
 ## Adding a host
 
-1. Create `modules/hosts/<host>/configuration.n.nix` with `flake.nixosConfigurations.<host>` and a
-   `flake.modules.nixos.<host>` that imports the system modules it needs. Copy forge or kronos for a
+1. Create `modules/hosts/<host>/configuration.n.nix` with
+   `flake.nixosConfigurations.<host> = self.lib.mkNixos { hostname = "<host>"; username = "<user>"; };`
+   and a `flake.modules.nixos.<host>` that imports the system modules it needs. Copy forge or kronos for a
    server, x1-nano for a laptop.
 2. Add its users under `modules/hosts/<host>/users/`.
-3. For a server: add a node to `modules/system/nix/flake/deployments.nix`, a deploy command to
-   `devshells.nix`, and its tailnet IPs to `modules/system/networking/networking.n.nix`.
-4. Install it ([install](install.md)), then join it to the tailnet as `tag:server`
+3. Install it ([install](install.md)), then join it to the tailnet as `tag:server`
    ([disaster recovery, "Server Not on the Tailnet"](../modules/hosts/homelab/DISASTER_RECOVERY.md)).
+4. For a server: add it to `fleet.servers` and `fleet.deployOrder` in `modules/core/fleet.nix`
+   with its tailnet addresses. That adds its deploy-rs node, its `/etc/hosts` names on every host,
+   its harmonia peer and its place in `deploy-all`. Add a `deploy-<host>` command to
+   `devshells.nix` if you want one.

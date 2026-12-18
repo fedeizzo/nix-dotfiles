@@ -17,7 +17,8 @@ nh also cleans on a timer (`modules/cli/nh.n.nix`, keeps 3 generations and anyth
 ## Servers
 
 homelab, forge and kronos are deployed with [deploy-rs](https://github.com/serokell/deploy-rs).
-The nodes are in `modules/system/nix/flake/deployments.nix`: root over SSH, build on the target
+The nodes are generated from the fleet constants (`modules/core/fleet.nix`) in
+`modules/system/nix/flake/deployments.nix`: root over SSH, build on the target
 (`remoteBuild = true`), with magic rollback.
 
 | Command | Does |

@@ -1,31 +1,9 @@
 { inputs, self, ... }:
 
-let
-  system-overlays = {
-    default = import ../../../overlays {
-      inherit inputs;
-    };
-    nix-topology = inputs.nix-topology.overlays.default;
-  };
-in
 {
-  flake.nixosConfigurations.homelab = inputs.nixpkgs.lib.nixosSystem rec {
-    system = "x86_64-linux";
-
-    specialArgs = {
-      inherit inputs self;
-      hostname = "homelab";
-      username = "homelab";
-      pkgs-unstable = import inputs.nixpkgs-unstable {
-        inherit system;
-        config.allowUnfree = true;
-      };
-      inherit system-overlays;
-    };
-
-    modules = [
-      self.modules.nixos.homelab
-    ];
+  flake.nixosConfigurations.homelab = self.lib.mkNixos {
+    hostname = "homelab";
+    username = "homelab";
   };
 
   flake.modules.nixos.homelab = {

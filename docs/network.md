@@ -15,7 +15,7 @@ service, Headscale runs the tailnet, and the tailnet decides who reaches the int
 | oven (laptop), phone | — | — | Clients |
 
 The `<host>.ts.fedeizzo.dev` names map to tailnet IPs in `/etc/hosts`
-(`modules/system/networking/networking.n.nix`). No node uses tailnet DNS (MagicDNS), so a host's DNS
+(generated from `modules/core/fleet.nix`). No node uses tailnet DNS (MagicDNS), so a host's DNS
 never depends on tailscaled. Servers use these names to reach each other: llama-swap peers,
 collie, restic and harmonia.
 

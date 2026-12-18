@@ -57,6 +57,9 @@ Modules receive `{ pkgs, pkgs-unstable, lib, inputs, config, username, hostname,
 feature can define several platforms in one file (`.nh.nix`). A module does nothing until a host
 or user imports it.
 
+The repository follows the dendritic pattern; the aspect patterns a new feature can use are
+listed in [docs/adding-a-module.md](docs/adding-a-module.md).
+
 ## File Locations
 
 | Path | Purpose |
@@ -84,12 +87,17 @@ Hosts:
 
 ## Composing Modules
 
-A host defines its configuration and a module of the same name that imports features:
+A host defines its configuration with the `mkNixos` factory (`modules/core/lib.nix`) and a
+module that imports features. `mkNixos` passes the same `specialArgs` to every host and imports
+the `fleet` constants (`modules/core/fleet.nix`: the servers and their tailnet addresses, read as
+`config.fleet` at flake level and `config.fi.fleet` in NixOS modules):
 
 ```nix
 # modules/hosts/x1-nano.d/configuration.n.nix
-flake.nixosConfigurations.oven = inputs.nixpkgs.lib.nixosSystem {
-  modules = [ self.modules.nixos.x1-nano ];
+flake.nixosConfigurations.oven = self.lib.mkNixos {
+  hostname = "oven";
+  username = "oven";
+  module = "x1-nano"; # defaults to hostname
 };
 
 flake.modules.nixos.x1-nano = {

@@ -1,28 +1,9 @@
 { inputs, self, ... }:
 
-let
-  system-overlays = {
-    default = import ../../../overlays {
-      inherit inputs;
-    };
-    nix-topology = inputs.nix-topology.overlays.default;
-  };
-in
 {
-  flake.nixosConfigurations.kronos = inputs.nixpkgs.lib.nixosSystem rec {
-    system = "x86_64-linux";
-
-    specialArgs = {
-      inherit inputs self;
-      hostname = "kronos";
-      username = "titan";
-      pkgs-unstable = import inputs.nixpkgs-unstable { inherit system; };
-      inherit system-overlays;
-    };
-
-    modules = [
-      self.modules.nixos.kronos
-    ];
+  flake.nixosConfigurations.kronos = self.lib.mkNixos {
+    hostname = "kronos";
+    username = "titan";
   };
 
   # GMKtec EVO-X5 Pro (Ryzen AI Max+ PRO 495 "Strix Halo", 192 GB): compute node

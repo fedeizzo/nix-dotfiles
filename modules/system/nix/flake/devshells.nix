@@ -1,5 +1,9 @@
-{ inputs, ... }:
+{ inputs, config, ... }:
 
+let
+  # Server hosts in deploy order, from the fleet constants (modules/core/fleet.nix).
+  servers = builtins.concatStringsSep " " config.fleet.deployOrder;
+in
 {
   flake-file.inputs.devshell.url = "github:numtide/devshell";
 
@@ -71,11 +75,11 @@
             category = "📡 Remote administration";
           }
           {
-            help = "🌐 Deploy homelab, forge, and kronos in sequence (stops on first failure).";
+            help = "🌐 Deploy every server in sequence (stops on first failure).";
             name = "deploy-all";
             command = ''
               set -e
-              for host in homelab forge kronos; do
+              for host in ${servers}; do
                 echo "==> deploying $host"
                 deploy --skip-checks ".#$host"
               done
@@ -83,11 +87,11 @@
             category = "📡 Remote administration";
           }
           {
-            help = "👢 Deploy homelab, forge, and kronos in sequence, activating on next boot (stops on first failure).";
+            help = "👢 Deploy every server in sequence, activating on next boot (stops on first failure).";
             name = "deploy-all-boot";
             command = ''
               set -e
-              for host in homelab forge kronos; do
+              for host in ${servers}; do
                 echo "==> deploying $host (boot)"
                 deploy --skip-checks --boot ".#$host"
               done

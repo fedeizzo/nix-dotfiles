@@ -1,28 +1,9 @@
 { inputs, self, ... }:
 
-let
-  system-overlays = {
-    default = import ../../../overlays {
-      inherit inputs;
-    };
-    nix-topology = inputs.nix-topology.overlays.default;
-  };
-in
 {
-  flake.nixosConfigurations.forge = inputs.nixpkgs.lib.nixosSystem rec {
-    system = "x86_64-linux";
-
-    specialArgs = {
-      inherit inputs self;
-      hostname = "forge";
-      username = "anvil";
-      pkgs-unstable = import inputs.nixpkgs-unstable { inherit system; };
-      inherit system-overlays;
-    };
-
-    modules = [
-      self.modules.nixos.forge
-    ];
+  flake.nixosConfigurations.forge = self.lib.mkNixos {
+    hostname = "forge";
+    username = "anvil";
   };
 
   # GMKtec EVO-X2 (Sixunited AXB35-02 board): compute node, only llama-swap for now.
