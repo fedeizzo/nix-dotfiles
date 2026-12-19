@@ -37,6 +37,8 @@
             mode = "0700";
           }
           ".pi"
+          ".steam" # Steam registry.vdf and symlinks; game data is in .local/share/Steam
+          ".pki" # NSS cert db (Steam web helper, Chromium)
           ".gemini"
 
           # Config
@@ -79,6 +81,7 @@
           ".cache/orca-slicer"
           ".cache/zed"
           ".cache/zen"
+          ".cache/mesa_shader_cache" # GPU shader cache; avoids stutter after reboot
           ".cache/Nextcloud"
           # DMS 2 uses ~/.cache/dms, but its migration makes that a symlink to this dir, and
           # systemd can't bind-mount over a symlink: persist the real dir.

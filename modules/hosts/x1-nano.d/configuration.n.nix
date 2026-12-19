@@ -32,6 +32,7 @@
       inputs.self.modules.nixos.sops
       inputs.self.modules.nixos.tailscale
       inputs.self.modules.nixos.ai-tools
+      inputs.self.modules.nixos.steam
     ];
 
     system.stateVersion = "26.11";
