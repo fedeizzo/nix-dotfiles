@@ -1,0 +1,53 @@
+# NemoChonk Nano 95B-A7B (UD-Q4_K_XL) with its MTP drafter, served by gufo.
+# About 57 GB of weights; forge and kronos only.
+{
+  flake.modules.nixos.llama-swap-nemochonk = { inputs, pkgs, config, ... }:
+    let
+      modelsDir = config.services.gufo-model-sync.directory;
+      modelDir = "${modelsDir}/nemochonk-nano-95b-a7b-q4";
+      gufoNemochonk = inputs.gufo.lib.${pkgs.stdenv.hostPlatform.system}.mkGufoServe {
+        modality = "llm";
+
+        # First shard; gufo finds the other.
+        model = "${modelDir}/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf";
+        host = "0.0.0.0";
+        port = "\${PORT}";
+
+        # Server
+        # Above two decoding requests gufo skips MTP and batches them instead.
+        sessions = 4;
+
+        # Model
+        servedModelName = "nemochonk-nano";
+        context = 131072;
+        speculative = "mtp";
+        mtpModel = "${modelDir}/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf";
+
+        # Sampling
+        maxTokens = 8192;
+
+        # Cache
+        cacheDisk = "/var/cache/llama-swap/gufo-nemochonk";
+        cacheDiskBytes = 4294967296;
+        cacheDiskStagingBytes = 536870912;
+
+        # Image input
+        extraArgs = [
+          "--mmproj" "${modelDir}/mmproj-BF16.gguf"
+        ];
+      };
+    in
+    {
+      services.gufo-model-sync.models = [ "nemochonk-nano-95b-a7b-q4" ];
+      services.llama-swap.settings.models."nemochonk-nano" = {
+        env = [ "GPU_MAX_HW_QUEUES=1" ];
+        cmd = "${gufoNemochonk}";
+        checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
+        capacities.mem = 70; # GiB of unified memory for the llama-swap capacity router: 57 GB of weights plus KV cache; policy, not measured
+        evict_cost = 30;
+        ttl = 1800; # Unload after 30 minutes idle.
+        timeouts.responseHeader = 600;
+        aliases = [ ];
+      };
+    };
+}

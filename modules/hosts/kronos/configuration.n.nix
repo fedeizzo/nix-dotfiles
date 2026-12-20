@@ -36,6 +36,7 @@
       inputs.self.modules.nixos.fi-services
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-ds41
+      inputs.self.modules.nixos.llama-swap-nemochonk
     ];
 
     # The OS sees ~188 GiB (512 MiB VRAM carve-out): give the iGPU 180 GiB,

@@ -12,7 +12,7 @@
   # llama-swap service; runs on every Strix Halo host (homelab, forge, kronos).
   # Per-model definitions live in ./models/. The models imported here run on
   # every host; each declares its gufo-model-sync entry, so the sync list follows.
-  # Host-specific models: llama-swap-models (homelab), llama-swap-ds41 (forge, kronos).
+  # Host-specific models: llama-swap-models (homelab), llama-swap-ds41 and llama-swap-nemochonk (forge, kronos).
   flake.modules.nixos.llama-swap = { lib, inputs, pkgs, config, ... }:
     {
       imports = [

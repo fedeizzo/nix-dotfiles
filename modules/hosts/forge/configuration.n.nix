@@ -37,6 +37,7 @@
       inputs.self.modules.nixos.fi-services
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-ds41
+      inputs.self.modules.nixos.llama-swap-nemochonk
     ];
 
     services.llama-swap.settings = {
