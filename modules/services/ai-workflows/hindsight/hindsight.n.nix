@@ -64,7 +64,11 @@
           # makes a thinking model loop. The global temperature overrides all of them (no
           # per-operation one is set); its fail-fast + bisection does not rely on it.
           HINDSIGHT_API_LLM_TEMPERATURE = "1.0";
-          HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { top_p = 0.95; top_k = 20; };
+          # cache_capture = false (gufo): hindsight prompts are one-off extraction and
+          # consolidation calls that rarely share a prefix. They still reuse matching
+          # checkpoints but store none, so they stop evicting Hermes' long conversations
+          # from the 16 GiB RAM prompt cache. llama-swap forwards the field unchanged.
+          HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { top_p = 0.95; top_k = 20; cache_capture = false; };
           # facts per consolidation call (default 8): halves the classifications per reply
           HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE = "4";
           # titan serves Hermes on the same model: leave most of its sessions to live chat
