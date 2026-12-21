@@ -111,14 +111,6 @@
             use = "capacity";
             settings.capacity.pools.mem = config.fi.llama-swap.memoryBudgetGiB;
           };
-          # Small models that fit concurrently (~25 GiB of the 125 GiB unified
-          # memory on Strix Halo); each unloads after 120s idle (ttl).
-          hooks.on_startup.preload = [
-            "lfm3-1.7b"
-            "lfm3-vl"
-            "lfm3-audio-asr"
-            "lfm3-audio-tts"
-          ];
         };
       };
 
@@ -157,7 +149,7 @@
       ];
     };
 
-  # OpenRouter peer and the embedding preload: homelab only.
+  # OpenRouter peer: homelab only.
   flake.modules.nixos.llama-swap-models = { lib, config, ... }:
     {
       # `llama-swap -validate` runs at build time and fails on the
@@ -165,8 +157,6 @@
       services.llama-swap.validateConfigFile = false;
 
       services.llama-swap.settings = {
-        hooks.on_startup.preload = [ "embeddinggemma-2" ];
-
         peers = {
           openrouter = {
             proxy = "https://openrouter.ai/api";

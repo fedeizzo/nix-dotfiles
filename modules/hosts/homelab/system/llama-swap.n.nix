@@ -22,10 +22,9 @@
         "lfm3-audio-asr-gpu"
         "lfm3-audio-tts-gpu"
         "d1"
-        "inkling-2-mini"
-        "qwen4-35b-a3b"
         "qwen4-35b-a3b-q8"
         "ds4.1"
+        "nemochonk-nano"
       ];
       timeouts.responseHeader = 600; # cold start of a 27B model
     };
@@ -46,10 +45,9 @@
         "lfm3-audio-asr-gpu"
         "lfm3-audio-tts-gpu"
         "d1"
-        "inkling-2-mini"
-        "qwen4-35b-a3b"
         "qwen4-35b-a3b-q8"
         "ds4.1"
+        "nemochonk-nano"
         # retrieval, for hindsight (all of its models run on kronos)
         "embeddinggemma-2"
         "qwen3-reranker-0.6b"
