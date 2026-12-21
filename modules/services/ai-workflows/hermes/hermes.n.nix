@@ -78,7 +78,7 @@ in
           model = {
             provider = "custom";
             base_url = llamaSwap;
-            default = "kronos/qwen4-35b-a3b-q8"; # titan (kronos), via the homelab llama-swap peer
+            default = "kronos/nemochonk-nano"; # titan (kronos), via the homelab llama-swap peer
             # llama-swap does not report the window; matches the qwen4 model definition
             context_length = 1048576;
           };
@@ -193,6 +193,7 @@ in
       # dynamic allocator already gave it to gufo / pan-dev-client
       users.users.${cfg.user} = {
         uid = 950;
+        extraGroups = [ "gufo" ];
         # Federico's key: log in as hermes to inspect or debug its environment
         openssh.authorizedKeys.keys = [
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj7IsDH+Zjvb8wx22OkYxFtS6u4CssIkFQ3S8xtCVkz federico@fedeizzo.dev"
