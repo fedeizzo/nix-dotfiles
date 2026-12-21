@@ -39,30 +39,35 @@
           # 100K-200K tokens once a backlog builds (pending facts + observations + sources)
           HINDSIGHT_API_LLM_PROVIDER = "openai";
           HINDSIGHT_API_LLM_BASE_URL = llamaSwap;
-          HINDSIGHT_API_LLM_MODEL = "kronos/nemochonk-nano";
+          HINDSIGHT_API_LLM_MODEL = "kronos/qwen4-35b-a3b";
           # llama-swap needs no key, but the openai provider wants one set (the embeddings
           # provider falls back to it)
           HINDSIGHT_API_LLM_API_KEY = "none";
+          # per-request deadline (default 120s): long consolidation calls ran past it and
+          # hindsight hung up mid-generation (llama-swap logged 499). Matches llama-swap's 600s
+          # responseHeader timeout.
+          HINDSIGHT_API_LLM_TIMEOUT = "600";
+          # reflect falls back to the global deadline once it is set; keep it short for live queries
+          HINDSIGHT_API_REFLECT_LLM_TIMEOUT = "120";
           # grammar-enforced json_schema (gufo supports it): no unparseable replies, so no
           # retry loop resending the same huge consolidation prompt up to 12 times
           HINDSIGHT_API_LLM_STRICT_SCHEMA = "true";
-          # the model thinks by default. On consolidation (8 facts, ~60 observations) open-ended
+          # qwen4 thinks by default. On consolidation (8 facts, ~60 observations) open-ended
           # thinking spent the whole 8192-token output looping on classifications and returned
           # empty content (finish_reason length). Low effort keeps some reasoning on every
           # hindsight call (gufo honors reasoning_effort: ~0.6x default reasoning tokens) and
           # smaller consolidation batches below cut the work per call.
           HINDSIGHT_API_LLM_REASONING_EFFORT = "low";
-          # Mistral's sampling for NemoChonk-Nano-95B-A7B-Preview (model card: temperature 1.0,
-          # top_p 1.0, min_p 0.005) on every phase. Hindsight's own defaults (consolidation 0.0,
-          # retain 0.1, reflect 0.9) assume a model without a reasoning phase: greedy decoding
-          # is what makes a thinking model loop. The global temperature overrides all of them
-          # (no per-operation one is set); its fail-fast + bisection does not rely on it.
-          # min_p goes in every request: servers do not apply it by default.
+          # Qwen's sampling for qwen4-35b-a3b (generation_config.json: temperature 1.0, top_p
+          # 0.95, top_k 20) on every phase. Hindsight's own defaults (consolidation 0.0, retain
+          # 0.1, reflect 0.9) assume a model without a reasoning phase: greedy decoding is what
+          # makes a thinking model loop. The global temperature overrides all of them (no
+          # per-operation one is set); its fail-fast + bisection does not rely on it.
           HINDSIGHT_API_LLM_TEMPERATURE = "1.0";
-          HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { top_p = 1.0; min_p = 0.005; };
+          HINDSIGHT_API_LLM_EXTRA_BODY = builtins.toJSON { top_p = 0.95; top_k = 20; };
           # facts per consolidation call (default 8): halves the classifications per reply
           HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE = "4";
-          # nemochonk-nano runs 4 sessions on kronos: leave most of them to live chat
+          # titan serves Hermes on the same model: leave most of its sessions to live chat
           HINDSIGHT_API_LLM_MAX_CONCURRENT = "2";
 
           # bound consolidation prompts instead of leaning on the window. Source facts are

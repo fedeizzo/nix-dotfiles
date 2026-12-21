@@ -7,7 +7,7 @@
     let
       modelsDir = config.services.gufo-model-sync.directory;
 
-      mkQwen4 = { gufoModel, quant, name }:
+      mkQwen4 = { gufoModel, quant, name, context, sessions, cacheArgs }:
         let
           dir = "${modelsDir}/${gufoModel}";
         in
@@ -22,13 +22,13 @@
 
           # Model
           servedModelName = name;
-          context = 1048576;
+          inherit context;
 
           # Speculative Decoding (DFlash-2)
           speculative = "dflash2";
 
           # Scheduling
-          sessions = 8; # requests computing at once; each reserves memory for a full context
+          inherit sessions; # requests computing at once; each reserves memory for a full context
           maxPending = 16;
           maxPendingPerClient = 4;
           requestTimeoutMs = 0;
@@ -38,13 +38,23 @@
           # Image input
           extraArgs = [
             "--mmproj" "${dir}/mmproj-BF16.gguf"
-            "--cache-ram-reserve-bytes" "5368709120" # prompt cache may use all free RAM but 5 GiB
-          ];
+          ] ++ cacheArgs;
         };
 
       variants = {
-        "qwen4-35b-a3b" = { gufoModel = "qwen4-35b-a3b-q4"; quant = "Q4_K_XL"; mem = 40; }; # measured 36.4 GiB with a 100k-token prompt (context reserved at start)
-        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; mem = 58; }; # measured 49.6 GiB with a 100k-token prompt; 59 GB of weights may page in
+        # Q4 shares kronos with nemochonk: at 8 x 1M tokens gufo reserved 31 GiB per session
+        # and refused to load next to it. Session state scales with context (3 x 120K reserved
+        # 7.2 GiB), so 4 x 256K needs about 21 GiB. A fixed prompt cache instead of "all free RAM
+        # but 5 GiB": the automatic one sized itself to ~126 GiB, which nemochonk may need when
+        # it loads second.
+        "qwen4-35b-a3b" = {
+          gufoModel = "qwen4-35b-a3b-q4"; quant = "Q4_K_XL"; mem = 40;
+          context = 262144; sessions = 4;
+          cacheArgs = [ "--cache-ram-bytes" "17179869184" ]; # 16 GiB
+        }; # measured 36.4 GiB with a 100k-token prompt (context reserved at start)
+        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; mem = 58; context = 1048576; sessions = 8;
+          cacheArgs = [ "--cache-ram-reserve-bytes" "5368709120" ]; # prompt cache may use all free RAM but 5 GiB
+        }; # measured 49.6 GiB with a 100k-token prompt; 59 GB of weights may page in
       };
     in
     {
@@ -52,7 +62,7 @@
       services.llama-swap.settings.models = lib.mapAttrs
         (name: v: {
           env = [ "GPU_MAX_HW_QUEUES=1" ];
-          cmd = "${mkQwen4 { inherit (v) gufoModel quant; inherit name; }}";
+          cmd = "${mkQwen4 { inherit (v) gufoModel quant context sessions cacheArgs; inherit name; }}";
           checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
           capacities.mem = v.mem; # GiB of unified memory for the llama-swap capacity router
           evict_cost = 5; # higher keeps it loaded over cheaper-to-reload models

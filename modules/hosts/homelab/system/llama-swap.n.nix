@@ -48,6 +48,7 @@
         "qwen4-35b-a3b-q8"
         "ds4.1"
         "nemochonk-nano"
+        "qwen4-35b-a3b" # q4, for hindsight
         # retrieval, for hindsight (all of its models run on kronos)
         "embeddinggemma-2"
         "qwen3-reranker-0.6b"

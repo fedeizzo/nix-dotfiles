@@ -15,7 +15,8 @@
 
         # Server
         # Above two decoding requests gufo skips MTP and batches them instead.
-        sessions = 4;
+        sessions = 8;
+        requestTimeoutMs = 0;
 
         # Model
         servedModelName = "nemochonk-nano";
@@ -24,7 +25,8 @@
         mtpModel = "${modelDir}/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf";
 
         # Sampling
-        maxTokens = 8192;
+        # hindsight consolidation runs past 8192 (thinking plus JSON) and ends finish=length
+        maxTokens = 16384;
 
         # Cache
         cacheDisk = "/var/cache/llama-swap/gufo-nemochonk";
@@ -34,6 +36,9 @@
         # Image input
         extraArgs = [
           "--mmproj" "${modelDir}/mmproj-BF16.gguf"
+          # main model on kronos: its prompt cache may use all free RAM but 5 GiB, and gives it
+          # back when another model (qwen4 Q4, fixed 16 GiB cache) needs it
+          "--cache-ram-reserve-bytes" "5368709120"
         ];
       };
     in
