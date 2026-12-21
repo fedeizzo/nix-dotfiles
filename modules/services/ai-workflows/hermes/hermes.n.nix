@@ -193,7 +193,7 @@ in
       # dynamic allocator already gave it to gufo / pan-dev-client
       users.users.${cfg.user} = {
         uid = 950;
-        extraGroups = [ "gufo" ];
+        extraGroups = [ "gufo" "video" "render" ];
         # Federico's key: log in as hermes to inspect or debug its environment
         openssh.authorizedKeys.keys = [
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILj7IsDH+Zjvb8wx22OkYxFtS6u4CssIkFQ3S8xtCVkz federico@fedeizzo.dev"
@@ -288,7 +288,11 @@ in
           # the gateway drains running turns and cron jobs on stop (cron_drain_timeout 30s)
           # and asks for >= 70s, else systemd may SIGKILL it mid-drain
           TimeoutStopSec = lib.mkForce 90;
-          PrivateDevices = true;
+          # GPU: PrivateDevices would hide /dev/dri and /dev/kfd; allow only those
+          PrivateDevices = false;
+          DevicePolicy = "closed"; # keeps /dev/null, zero, random, tty, etc.
+          DeviceAllow = [ "char-drm rw" "/dev/kfd rw" ];
+          SupplementaryGroups = [ "video" "render" ];
           ProtectProc = "invisible";
           ProtectClock = true;
           # no ProtectHostname, ProtectKernelLogs, ProtectKernelTunables: each overmounts part
