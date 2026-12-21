@@ -19,7 +19,7 @@
 
         # Model
         servedModelName = "nemochonk-nano";
-        context = 131072;
+        context = 1048576;
         speculative = "mtp";
         mtpModel = "${modelDir}/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf";
 
