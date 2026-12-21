@@ -50,8 +50,9 @@
         checkEndpoint = "/ready"; # gufo /health answers 200 during loading; /ready gates on model readiness
         capacities.mem = 70; # GiB of unified memory for the llama-swap capacity router: 57 GB of weights plus KV cache; policy, not measured
         evict_cost = 30;
-        ttl = 1800; # Unload after 30 minutes idle.
-        timeouts.responseHeader = 600;
+        ttl = 3600; # Unload after 1 hour idle.
+        # first byte waits for the whole prefill: a cold 500k-token prompt runs past 10 min
+        timeouts.responseHeader = 1800;
         aliases = [ ];
       };
     };

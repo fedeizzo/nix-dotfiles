@@ -82,6 +82,13 @@ in
             # llama-swap does not report the window; matches the qwen4 model definition
             context_length = 1048576;
           };
+          # stale-stream deadline: without it Hermes waits 300s at most for the first token
+          # on prompts over 100k tokens, too short for nemochonk to prefill ~500k cold.
+          # Matches the 1800s responseHeader timeout of nemochonk in llama-swap.
+          providers.custom = {
+            stale_timeout_seconds = 1800;
+            request_timeout_seconds = 1800;
+          };
           # voice: lfm3-audio on the GPU through llama-swap's OpenAI audio endpoints.
           # The `openai` STT provider takes its URL and key from the environment below.
           stt = {
