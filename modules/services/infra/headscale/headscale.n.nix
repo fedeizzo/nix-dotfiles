@@ -40,6 +40,14 @@
           { src = [ owner ]; dst = [ "tag:homelab" ]; ip = [ "udp:53" "tcp:53" ]; }
           # homelab to the other servers: llama-swap peers, collie, restic (all without auth).
           { src = [ "tag:homelab" ]; dst = [ "tag:server" ]; ip = [ "*" ]; }
+          # owner to the llama-swap UI on anvil (forge) and titan (kronos); no auth, so
+          # owner only. homelab's llama-swap sits behind Traefik.
+          {
+            src = [ owner ];
+            dst = map (h: "${config.fi.fleet.${h}.ipv4}/32") [ "forge" "kronos" ]
+              ++ map (h: "${config.fi.fleet.${h}.ipv6}/128") [ "forge" "kronos" ];
+            ip = [ "tcp:11435" ];
+          }
           # Shared nix cache (harmonia) between all servers.
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:5000" ]; }
           # SSH between all servers: mixer, anvil and titan reach each other (see ssh-key.n.nix).
