@@ -300,7 +300,9 @@ in
           DevicePolicy = "closed"; # keeps /dev/null, zero, random, tty, etc.
           DeviceAllow = [ "char-drm rw" "/dev/kfd rw" ];
           SupplementaryGroups = [ "video" "render" ];
-          ProtectProc = "invisible";
+          # no ProtectProc: Hermes fingerprints kanban workers with PID 1's start time. With
+          # /proc/1 hidden the gateway records it empty, and a dispatcher outside the unit
+          # (`hermes kanban dispatch` over ssh) takes its live workers for crashed.
           ProtectClock = true;
           # no ProtectHostname, ProtectKernelLogs, ProtectKernelTunables: each overmounts part
           # of /proc, and the kernel refuses a new proc mount (bwrap --proc, the bubblewrap
