@@ -40,6 +40,11 @@ Use the `-boot` variants for kernel, bootloader or disk changes: they take effec
 choose. Servers share build results through harmonia
 (`modules/system/nix/shared-builds.n.nix`), so `deploy-all` builds a shared derivation once.
 
+The laptop (oven) sends its builds to forge as the `nixremote` user
+(`modules/system/nix/remote-builds.n.nix`). forge downloads inputs from the caches itself, and
+oven builds locally when forge is unreachable. Deploy forge before the first oven rebuild that
+uses it. To build locally on purpose, pass `--builders ''` to `nixos-rebuild` or `nix build`.
+
 Servers also collect garbage daily, keeping 10 days (`modules/system/server.n.nix`).
 
 ## Flake inputs

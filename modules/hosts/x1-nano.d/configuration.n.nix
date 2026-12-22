@@ -28,6 +28,7 @@
       inputs.self.modules.nixos.zsh
       inputs.self.modules.nixos.nh
       inputs.self.modules.nixos.nix
+      inputs.self.modules.nixos.remote-builds
       inputs.self.modules.nixos.solaar
       inputs.self.modules.nixos.sops
       inputs.self.modules.nixos.tailscale

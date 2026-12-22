@@ -17,6 +17,7 @@
 
       inputs.self.modules.nixos.misc
       inputs.self.modules.nixos.nix
+      inputs.self.modules.nixos.remote-builder
       inputs.self.modules.nixos.shared-builds
       inputs.self.modules.nixos.metrics-exporters
       inputs.self.modules.nixos.tailscale-server
