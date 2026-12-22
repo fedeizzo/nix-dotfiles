@@ -1,8 +1,8 @@
 # User interactions:
-# - Hold left Shift, then Fn to dictate; release either key to type the text.
-# - Press Super+Shift+D or click the Voxtype widget to toggle dictation recording.
-# - Press XF86NotificationCenter or Super+Ctrl+R, or right-click the Voxtype widget, to toggle a microphone meeting and save Markdown in ~/Documents/Meetings/.
-# - A pulsing red dot in the bar means recording; amber means transcription is finishing.
+# - Tap right Ctrl to start dictating, tap it again to type the text (up to 5 minutes).
+# - Press Super+Shift+D to toggle dictation recording.
+# - Press XF86NotificationCenter or Super+Ctrl+R to toggle a microphone meeting and save Markdown in ~/Documents/Meetings/.
+# - While recording, the DMS activity overlay (top of the screen) shows live microphone bars and a cancel button, then a spinner while transcribing.
 # - Click "Copy path" in the saved-transcript notification to copy its full file path.
 # - Click "Copy text" in the saved-transcript notification to copy its Markdown contents.
 {
@@ -24,20 +24,21 @@
 
     programs.voxtype = {
       enable = true;
-      package = inputs.voxtype.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      package = pkgs.voxtype; # nixpkgs build: cached on cache.nixos.org
       service.enable = true;
       settings = {
         # Maximum push-to-talk/toggle recording length; increase for longer dictation.
-        audio.max_duration_secs = 60;
-        # Recording feedback is provided by the DMS bar widget.
+        audio.max_duration_secs = 300;
+        # Recording feedback is provided by the DMS activity overlay plugin.
         osd.enabled = false;
         hotkey = {
           enabled = true;
-          # Fn reports XF86WakeUp (XKB 151 = Linux evdev 143).
-          # Hold Shift before Fn; releasing either key stops recording.
-          key = "EVTEST_143";
-          modifiers = [ "LEFTSHIFT" ];
-          mode = "push_to_talk";
+          # Tap right Ctrl alone to start recording, tap it again to stop.
+          # keyd passes right Ctrl through as itself (x1-nano hardware.n.nix), so left Ctrl
+          # and Caps Lock, which keyd turn into LEFTCTRL, don't start a recording.
+          key = "RIGHTCTRL";
+          modifiers = [ ];
+          mode = "toggle";
         };
         whisper = {
           mode = "remote";

@@ -83,6 +83,9 @@
               main = {
                 capslock = "overload(control, leftcontrol)";
                 leftcontrol = "capslock";
+                # keyd sends both Ctrl keys as LEFTCTRL by default; keep right Ctrl distinct so
+                # voxtype can use it alone for push-to-talk (modules/apps/voxtype.h.nix).
+                rightcontrol = "rightcontrol";
               };
             };
           };
