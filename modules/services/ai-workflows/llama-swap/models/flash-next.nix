@@ -1,7 +1,17 @@
 # Qwen3.8-Flash-Next with DFlash-2 speculative decoding, served by gufo.
 # Vision: image input via the BF16 projector.
 # Weights: gufo model `flash-next-q4`, synced by gufo-model-sync.
+let
+  context = 260000;
+in
 {
+  chatModels."qwen-flash" = {
+    inherit context;
+    hosts = [ "homelab" "forge" "kronos" ];
+    images = true;
+    efforts = { high = "xhigh"; max = "xhigh"; };
+  };
+
   flake.modules.nixos.llama-swap-flash-next = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -17,7 +27,7 @@
         sessions = 8;
 
         servedModelName = "qwen-flash";
-        context = 260000;
+        inherit context;
         # DFlash-2 (incoai drafter): faster than the built-in MTP head.
         speculative = "dflash2";
         dflashModel = "${modelsDir}/flash-next-q4/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf";

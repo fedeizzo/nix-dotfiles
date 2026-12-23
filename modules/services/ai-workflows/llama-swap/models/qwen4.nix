@@ -2,7 +2,23 @@
 # by gufo, in two sizes: Q4 (UD-Q4_K_XL) and Q8 (UD-Q8_K_XL, ~half Q4's speed).
 # Weights: gufo models `qwen4-35b-a3b-q4` and `qwen4-35b-a3b-q8`, synced by
 # gufo-model-sync; each ships its own DFlash2 drafter and image projector.
+let
+  contexts = { q4 = 262144; q8 = 1048576; };
+in
 {
+  chatModels = {
+    "qwen4-35b-a3b" = {
+      context = contexts.q4;
+      hosts = [ "homelab" "kronos" ]; # not in the forge peer list
+      images = true;
+    };
+    "qwen4-35b-a3b-q8" = {
+      context = contexts.q8;
+      hosts = [ "homelab" "forge" "kronos" ];
+      images = true;
+    };
+  };
+
   flake.modules.nixos.llama-swap-qwen4 = { inputs, pkgs, config, lib, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -49,10 +65,10 @@
         # it loads second.
         "qwen4-35b-a3b" = {
           gufoModel = "qwen4-35b-a3b-q4"; quant = "Q4_K_XL"; mem = 40;
-          context = 262144; sessions = 4;
+          context = contexts.q4; sessions = 4;
           cacheArgs = [ "--cache-ram-bytes" "17179869184" ]; # 16 GiB
         }; # measured 36.4 GiB with a 100k-token prompt (context reserved at start)
-        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; mem = 58; context = 1048576; sessions = 8;
+        "qwen4-35b-a3b-q8" = { gufoModel = "qwen4-35b-a3b-q8"; quant = "Q8_K_XL"; mem = 58; context = contexts.q8; sessions = 8;
           cacheArgs = [ "--cache-ram-reserve-bytes" "5368709120" ]; # prompt cache may use all free RAM but 5 GiB
         }; # measured 49.6 GiB with a 100k-token prompt; 59 GB of weights may page in
       };

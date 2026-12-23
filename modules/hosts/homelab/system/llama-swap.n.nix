@@ -8,6 +8,8 @@
     services.gufo-model-sync.models = [ "deepseek41-q2" ];
 
     # forge's llama-swap, reachable as `forge/<model>`; unqualified names stay local.
+    # A chat model added to a peer list also needs the host in its `chatModels` entry (its file in
+    # modules/services/ai-workflows/llama-swap/models/), which clients such as pi read.
     services.llama-swap.settings.peers.forge = {
       proxy = "http://forge.ts.fedeizzo.dev:11435"; # MagicDNS, over the tailnet
       models = [

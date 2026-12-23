@@ -1,6 +1,16 @@
 # DeepSeek-V4.1-Flash (UD-IQ2_XXS) with DSpark speculative decoding, served by gufo.
 # Routed experts stream from the SSD; forge and kronos only.
+let
+  context = 131072;
+in
 {
+  chatModels."ds4.1" = {
+    inherit context;
+    hosts = [ "forge" "kronos" ];
+    images = true;
+    efforts = { xhigh = "high"; max = "high"; };
+  };
+
   flake.modules.nixos.llama-swap-ds41 = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -22,7 +32,7 @@
 
         # Model
         servedModelName = "ds4.1";
-        context = 131072;
+        inherit context;
         # sampled requests fall back to autoregressive decode. See gufo#232.
         speculative = "dspark";
         dsparkModel = "${modelsDir}/deepseek41/DeepSeek-V4.1-Flash-1214-DSpark-draft-Q2K-Q4K.gguf";

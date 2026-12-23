@@ -1,6 +1,15 @@
 # Inkling 2 Mini (UD-Q4_K_XL, 26B MoE, text + images) with DFlash-2 speculative
 # decoding, served by gufo.
+let
+  context = 262144;
+in
 {
+  chatModels."inkling-2-mini" = {
+    inherit context;
+    hosts = [ "homelab" ]; # not in the forge and kronos peer lists
+    images = true;
+  };
+
   flake.modules.nixos.llama-swap-inkling = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -15,7 +24,7 @@
         # Model
         servedModelName = "inkling-2-mini";
         # Native context is 1,048,576; full-attention state takes 32 KiB per token.
-        context = 262144;
+        inherit context;
 
         # Speculative Decoding (DFlash-2)
         speculative = "dflash2";

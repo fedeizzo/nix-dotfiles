@@ -33,7 +33,7 @@ Before writing one, pick the pattern that fits:
 | Inheritance | Building on existing features | `modules/dev/ai-tools.h.nix` (`ai-light` + `ai-heavy`) |
 | Conditional | Parts depend on the platform or another option | `modules/profiles/personal/herdr-app.h.nix` |
 | Collector | Several files add to one aspect | `profile-personal` in `modules/profiles/personal/` |
-| Constants | Values shared by many features | `fleet` in `modules/core/fleet.nix` |
+| Constants | Values shared by many features | `fleet` in `modules/core/fleet.nix`, `chatModels` in `modules/services/ai-workflows/llama-swap/catalog.nix` |
 | Factory | Building aspects from parameters | `mkNixos` in `modules/core/lib.nix` |
 
 A service on homelab also adds an `fi.services` entry (below): many aspects read that one list.

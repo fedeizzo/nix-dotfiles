@@ -1,5 +1,14 @@
 # Qwen3.8-27B (UD-Q4_K_XL) with DFlash-2 speculative decoding, served by gufo.
+let
+  context = 256000;
+in
 {
+  chatModels."qwen3.8-27b" = {
+    inherit context;
+    hosts = [ "homelab" "forge" "kronos" ];
+    efforts = { high = "xhigh"; max = "xhigh"; };
+  };
+
   flake.modules.nixos.llama-swap-qwen27b = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -19,7 +28,7 @@
 
         # Model
         servedModelName = "qwen3.8-27b";
-        context = 256000;
+        inherit context;
 
         # Speculative Decoding (DFlash-2)
         speculative = "dflash2";

@@ -1,6 +1,15 @@
 # NemoChonk Nano 95B-A7B (UD-Q4_K_XL) with its MTP drafter, served by gufo.
 # About 57 GB of weights; forge and kronos only.
+let
+  context = 1048576;
+in
 {
+  chatModels."nemochonk-nano" = {
+    inherit context;
+    hosts = [ "forge" "kronos" ];
+    images = true;
+  };
+
   flake.modules.nixos.llama-swap-nemochonk = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
@@ -20,7 +29,7 @@
 
         # Model
         servedModelName = "nemochonk-nano";
-        context = 1048576;
+        inherit context;
         speculative = "mtp";
         mtpModel = "${modelDir}/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf";
 
