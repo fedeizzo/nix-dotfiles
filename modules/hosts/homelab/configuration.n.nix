@@ -69,6 +69,7 @@
       inputs.self.modules.nixos.ntfy
       inputs.self.modules.nixos.open-webui
       inputs.self.modules.nixos.paperless
+      inputs.self.modules.nixos.pi-roam
       inputs.self.modules.nixos.postgres
       inputs.self.modules.nixos.prometheus
       inputs.self.modules.nixos.searx
