@@ -1,5 +1,5 @@
 {
-  "asyncByDefault": false,
+  "asyncByDefault": true,
   "defaultSubagentContext": "fork",
   "singleRunOutputBaseDir": "~/.pi/subagent-outputs"
 }

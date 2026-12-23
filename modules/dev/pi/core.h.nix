@@ -55,7 +55,7 @@
 
           # --- Synchronous Subagent Orchestration ---
           # Blocking subagents with fork-context inheritance (parent context + cache-warm)
-          # Config: ~/.pi/agent/extensions/subagent/config.json (asyncByDefault:false, defaultSubagentContext:fork)
+          # Config: ~/.pi/agent/extensions/subagent/config.json (asyncByDefault:true, defaultSubagentContext:fork)
           # Model/thinking routing: subagents.* keys below in settings
           "npm:pi-subagents"
 
