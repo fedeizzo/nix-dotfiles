@@ -215,7 +215,7 @@ in
       home-manager.users.${cfg.user} = {
         imports = with inputs.self.modules.homeManager; [
           cli-core cli-net cli-vcs cli-nix
-          git jujutsu languages claude
+          git jujutsu languages claude pi
           ssh # host aliases (mixer, anvil, titan; root ones fail: the key is not authorized for root)
           # commit identity (federico@fedeizzo.dev): the agent commits as Federico
           profile-personal
@@ -224,6 +224,7 @@ in
           username = cfg.user;
           homeDirectory = config.users.users.${cfg.user}.home;
           stateVersion = "26.11";
+          packages = [ pkgs.tmux ]; # interactive pi sessions, driven by the pi-coding-agent skill
         };
       };
 
