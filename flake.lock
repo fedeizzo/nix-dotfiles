@@ -883,11 +883,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797797681,
-        "narHash": "sha256-LaC/z9B7h84/NWNxEE8PVtuX69Kd7OSKcMzYqhGfc88=",
+        "lastModified": 1798189666,
+        "narHash": "sha256-0hiXBlR45JeThdlf2fMuPDNMdWcXY8EWmOwsqIV3NJk=",
         "owner": "gufo-org",
         "repo": "gufo",
-        "rev": "b65e95db13bafca15221083d69388624f6535956",
+        "rev": "332b2f7f7a95c7f7bed2d20e0c87cda9dcf67d3b",
         "type": "github"
       },
       "original": {
@@ -1105,11 +1105,11 @@
     "lfm3-gufo-extension": {
       "flake": false,
       "locked": {
-        "lastModified": 1797693820,
-        "narHash": "sha256-go+tQg9fhxumNst0jTTPQHYMDeZc4XpF8M+REzjZFn8=",
+        "lastModified": 1798021627,
+        "narHash": "sha256-kUpyjPNd4cuxJzcAEAgbiPNeg7F9n5aYoZ3xQjV2iMY=",
         "owner": "gufo-org",
         "repo": "lfm3-gufo-extension",
-        "rev": "a2d38df1c7364b1361191df00386e5aa3ed99024",
+        "rev": "2a521687506f057248069a7aeeb07d0c27951ebb",
         "type": "github"
       },
       "original": {
