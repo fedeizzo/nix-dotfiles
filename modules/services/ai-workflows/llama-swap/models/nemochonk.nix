@@ -1,7 +1,7 @@
 # NemoChonk Nano 95B-A7B (UD-Q4_K_XL) with its MTP drafter, served by gufo.
 # About 57 GB of weights; forge and kronos only.
 let
-  context = 1048576;
+  context = 409600; # leaves room for qwen4 Q4 on kronos (see qwen4.nix)
 in
 {
   chatModels."nemochonk-nano" = {
@@ -24,7 +24,7 @@ in
 
         # Server
         # Above two decoding requests gufo skips MTP and batches them instead.
-        sessions = 8;
+        sessions = 4;
         requestTimeoutMs = 0;
 
         # Model
@@ -60,7 +60,7 @@ in
         capacities.mem = 70; # GiB of unified memory for the llama-swap capacity router: 57 GB of weights plus KV cache; policy, not measured
         evict_cost = 30;
         ttl = 3600; # Unload after 1 hour idle.
-        # first byte waits for the whole prefill: a cold 500k-token prompt runs past 10 min
+        # first byte waits for the whole prefill: a cold 400k-token prompt can run past 10 min
         timeouts.responseHeader = 1800;
         aliases = [ ];
       };
