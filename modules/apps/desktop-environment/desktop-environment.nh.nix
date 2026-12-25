@@ -47,9 +47,7 @@
   };
 
   flake.modules.homeManager.desktop-environment = { inputs, pkgs, config, osConfig, username, pkgs-unstable, lib, ... }:
-  let
-    registryPlugins = import "${inputs.dms-plugin-registry}/nix/default.nix" { inherit pkgs; };
-  in {
+  {
     programs.niri = {
       enable = true;
       package = osConfig.programs.niri.package;
@@ -124,15 +122,6 @@
           "Super+Return".action.spawn = "ghostty";
           "Super+y".action.spawn = [ "dms" "ipc" "call" "plugins" "toggle" "aiAssistant" ];
           "Super+P".action.screenshot = { };
-          "Super+Shift+D".action.spawn = [ "voxtype" "record" "toggle" ];
-          "XF86NotificationCenter" = {
-            action.spawn = [ "voxtype-meeting" ];
-            repeat = false;
-          };
-          "Super+Ctrl+R" = {
-            action.spawn = [ "voxtype-meeting" ];
-            repeat = false;
-          };
 
           # Display management
           "XF86Display".action.spawn = [
@@ -234,26 +223,6 @@
 
       plugins = {
         # nord.enable = true;
-        # Voxtype recording overlay. Its setup.sh is not run: the Cava config below replaces it.
-        # setup.sh also adds a voxtype post_process hook for the transcript text, which is off here.
-        voxtypeActivityOverlay = {
-          enable = true;
-          # Show only the bars and the spinner, not the transcribed text afterwards.
-          settings.showTranscriptText = false;
-          # The plugin has no position setting: patch the pill and transcript to the top of the
-          # screen, under the bar (exclusiveZone 0 keeps it out of the bar's zone).
-          src = lib.mkForce (registryPlugins.voxtypeActivityOverlay.overrideAttrs (old: {
-            postInstall = (old.postInstall or "") + ''
-              substituteInPlace $out/DmsVoxtypeActivityOverlay.qml \
-                --replace-fail 'bottom: true' 'top: true' \
-                --replace-fail 'margins.bottom: 0' 'margins.top: 0' \
-                --replace-fail 'anchors.bottom: pill.top' 'anchors.top: pill.bottom' \
-                --replace-fail 'anchors.bottomMargin: Theme.spacingS' 'anchors.topMargin: Theme.spacingS' \
-                --replace-fail 'anchors.bottom: parent.bottom' 'anchors.top: parent.top' \
-                --replace-fail 'anchors.bottomMargin: Theme.spacingM' 'anchors.topMargin: Theme.spacingM'
-            '';
-          }));
-        };
         # Tailscale/Headscale widget: switch between the Headscale and hosted tailnets.
         # Needs `--operator` (modules/system/networking/tailscale.n.nix) to work without root.
         dankscale = {
@@ -295,9 +264,6 @@
     # plugin dependencies
     home.packages = with pkgs; [
       wl-clipboard
-      cava
     ];
-    xdg.configFile."cava/dms-voxtype-activity-overlay.ini".source =
-      "${config.programs.dank-material-shell.plugins.voxtypeActivityOverlay.src}/config/cava/dms-voxtype-activity-overlay.ini";
   };
 }

@@ -36,13 +36,13 @@ flake-parts module, with no registration. Each file declares:
 2. **`flake.modules.<platform>.<name>`**: the module itself.
 
 ```nix
-# modules/apps/voxtype.h.nix
+# modules/apps/zen.h.nix
 {
-  flake-file.inputs.voxtype.url = "github:peteonrails/voxtype/v1.1.1-rc4";
+  flake-file.inputs.zen-browser.url = "github:0xc000022070/zen-browser-flake";
 
-  flake.modules.homeManager.voxtype = { pkgs, inputs, ... }: {
-    imports = [ inputs.voxtype.homeManagerModules.default ];
-    programs.voxtype = { enable = true; /* ... */ };
+  flake.modules.homeManager.zen = { pkgs, inputs, ... }: {
+    imports = [ inputs.zen-browser.homeModules.beta ];
+    programs.zen-browser = { enable = true; /* ... */ };
   };
 }
 ```
@@ -115,7 +115,7 @@ Users import Home Manager modules by name:
 # modules/hosts/x1-nano.d/users/oven.n.nix
 users.${username}.imports = with inputs.self.modules.homeManager; [
   desktop-environment
-  voxtype
+  writer
   zed
   # ...
 ];

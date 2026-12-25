@@ -83,9 +83,9 @@
               main = {
                 capslock = "overload(control, leftcontrol)";
                 leftcontrol = "capslock";
-                # keyd sends both Ctrl keys as LEFTCTRL by default; keep right Ctrl distinct so
-                # voxtype can use it alone for push-to-talk (modules/apps/voxtype.h.nix).
-                rightcontrol = "rightcontrol";
+                # Right Ctrl tapped alone sends F19, which toggles dictation
+                # (modules/apps/writer/writer.h.nix). Held, it is still Ctrl.
+                rightcontrol = "overload(control, f19)";
               };
             };
           };

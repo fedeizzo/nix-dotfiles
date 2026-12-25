@@ -5,7 +5,7 @@ Open ideas and TODOs, grouped by area. Delete an item when it's done.
 ## Servers
 
 ### Split services between homelab and forge
-forge takes the AI work: llama-swap, lemonade, the voxtype/whisper backends and immich ML. homelab
+forge takes the AI work: llama-swap, lemonade, the speech-to-text backends and immich ML. homelab
 keeps the stateful apps (postgres, nextcloud, paperless, authentik). Traefik on homelab stays the
 single entry point and proxies the AI subdomains to forge, so each host has all its memory for its
 own job.

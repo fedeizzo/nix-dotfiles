@@ -49,7 +49,7 @@
           nix-registry
           solaar
           stylix
-          voxtype
+          writer
           zathura
           zed
           profile-personal
