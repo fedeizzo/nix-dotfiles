@@ -2,6 +2,11 @@
 # text, images and audio without generating text. Served by `gufo serve decision`.
 # Weights: gufo model `d1-omni-2b`, synced by gufo-model-sync.
 {
+  decisionModels."d1" = {
+    hosts = [ "homelab" "forge" "kronos" ];
+    context = 16384;
+  };
+
   flake.modules.nixos.llama-swap-d1 = { inputs, pkgs, config, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;

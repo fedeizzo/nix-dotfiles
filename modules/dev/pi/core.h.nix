@@ -3,8 +3,10 @@
 let
   # Local models come from the llama-swap catalog (modules/services/ai-workflows/llama-swap/catalog.nix).
   # homelab serves its own models unprefixed and proxies the other hosts as `<host>/<model>`.
+  mkId = name: host: if host == "homelab" then name else "${host}/${name}";
+
   mkLocalModel = name: model: host: {
-    id = if host == "homelab" then name else "${host}/${name}";
+    id = mkId name host;
     input = [ "text" ] ++ lib.optional model.images "image";
     reasoning = true;
     contextWindow = model.context;
@@ -29,8 +31,20 @@ let
     };
   };
 
-  localModels = lib.concatLists
-    (lib.mapAttrsToList (name: model: map (mkLocalModel name model) model.hosts) config.chatModels);
+  # Decision models answer typed questions (pi's `classify`), they cannot chat. They set `api`
+  # themselves: the provider's applies to chat models only.
+  mkDecisionModel = name: model: host: {
+    type = "classifier";
+    id = mkId name host;
+    api = "typesafe-system-one"; # <baseUrl>/systemone
+    contextWindow = model.context;
+  };
+
+  mkModels = mk: models: lib.concatLists
+    (lib.mapAttrsToList (name: model: map (mk name model) model.hosts) models);
+
+  localModels = mkModels mkLocalModel config.chatModels
+    ++ mkModels mkDecisionModel config.decisionModels;
 in
 {
   flake-file.inputs.llm-agents.url = "github:numtide/llm-agents.nix";

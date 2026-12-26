@@ -1,4 +1,4 @@
-# Constants aspect: the chat models llama-swap serves, for clients that need more than a name
+# Constants aspect: the chat and decision models llama-swap serves, for clients that need more than a name
 # (pi builds its model list from it, modules/dev/pi/core.h.nix). Each entry is declared in the
 # model's own file under ./models/, next to its llama-swap module.
 { lib, config, ... }:
@@ -6,15 +6,27 @@
 let
   inherit (lib) mkOption types;
 
+  hosts = mkOption {
+    type = types.listOf (types.enum (lib.attrNames config.fleet.servers));
+    description = ''
+      Hosts that serve the model through homelab's llama-swap. For forge and kronos the
+      model must also be in the peer list in modules/hosts/homelab/system/llama-swap.n.nix.
+    '';
+  };
+
+  decisionModel = types.submodule {
+    options = {
+      inherit hosts;
+      context = mkOption {
+        type = types.ints.positive;
+        description = "Context window in tokens, the same value gufo is started with.";
+      };
+    };
+  };
+
   chatModel = types.submodule {
     options = {
-      hosts = mkOption {
-        type = types.listOf (types.enum (lib.attrNames config.fleet.servers));
-        description = ''
-          Hosts that serve the model through homelab's llama-swap. For forge and kronos the
-          model must also be in the peer list in modules/hosts/homelab/system/llama-swap.n.nix.
-        '';
-      };
+      inherit hosts;
       context = mkOption {
         type = types.ints.positive;
         description = "Context window in tokens, the same value gufo is started with.";
@@ -46,5 +58,11 @@ in
     type = types.attrsOf chatModel;
     default = { };
     description = "Chat models served by llama-swap, by model name.";
+  };
+
+  options.decisionModels = mkOption {
+    type = types.attrsOf decisionModel;
+    default = { };
+    description = "Decision models served by llama-swap on /v1/systemone, by model name.";
   };
 }
