@@ -1,0 +1,25 @@
+{ lib
+, buildNpmPackage
+, fetchFromGitHub
+}:
+
+buildNpmPackage rec {
+  pname = "lunchmoney-mcp";
+  version = "4.0.1";
+
+  src = fetchFromGitHub {
+    owner = "akutishevsky";
+    repo = "lunchmoney-mcp";
+    tag = "mcpb-${version}";
+    hash = "sha256-wDN/dHoR3syfNTy8QHpzqSZDvwSgl8m5xEdd7W+HYeg=";
+  };
+
+  npmDepsHash = "sha256-gpt3ayaN94TKAA5kc/4Bj1d8+sQ+i4uVKNk/5ghwVa0=";
+
+  meta = {
+    description = "Model Context Protocol server for Lunch Money";
+    homepage = "https://github.com/akutishevsky/lunchmoney-mcp";
+    license = lib.licenses.mit;
+    mainProgram = "lunchmoney-mcp";
+  };
+}

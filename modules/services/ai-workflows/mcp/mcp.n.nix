@@ -59,6 +59,21 @@
           environment.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
           credentials.GITHUB_PERSONAL_ACCESS_TOKEN = config.sops.secrets.mcp-github-token.path;
         };
+
+        # Lunch Money (transactions, budgets, categories, ...) through its API.
+        # Read/write: the server also exposes create, update and delete tools.
+        lunchmoney = {
+          package = pkgs-unstable.callPackage ./lunchmoney-mcp.package { };
+          port = 38105;
+          network = "internet";
+          # Attachment uploads take a server-side file path. Confine them to a directory
+          # that doesn't exist in the chroot, so the tool can't read any file.
+          environment.LUNCHMONEY_ATTACHMENTS_DIR = "/var/empty/lunchmoney";
+          # nixpkgs' Node uses the system CA store, absent from the chroot (see github above)
+          extraPackages = [ pkgs.cacert ];
+          environment.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+          credentials.LUNCHMONEY_API_TOKEN = config.sops.secrets.mcp-lunchmoney-token.path;
+        };
       };
 
       # Root-only: LoadCredential reads them as root before dropping to the service user.
@@ -79,6 +94,12 @@
         mode = "0400";
         sopsFile = ./mcp-homelab-secrets.yaml;
         restartUnits = [ "mcp-github.service" ];
+      };
+      sops.secrets.mcp-lunchmoney-token = {
+        format = "yaml";
+        mode = "0400";
+        sopsFile = ./mcp-homelab-secrets.yaml;
+        restartUnits = [ "mcp-lunchmoney.service" ];
       };
     };
 }
