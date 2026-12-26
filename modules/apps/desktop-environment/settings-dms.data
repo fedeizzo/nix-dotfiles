@@ -442,6 +442,12 @@
         col = 4;
         row = 6;
       }
+      {
+        id = "battery";
+        enabled = true;
+        w = 4;
+        h = 1;
+      }
     ];
     workspaceNameIcons = { };
     scrollTitleEnabled = true;
