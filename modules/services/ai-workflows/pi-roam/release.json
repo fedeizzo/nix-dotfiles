@@ -1,0 +1,21 @@
+{
+  "build": "202612211633",
+  "piEnv": "1.10.0-build.202612211633",
+  "pieces": {
+    "pi-roam": {
+      "file": "pi-roam-202612211633.tar.gz",
+      "sha256": "2cdf2cf46eb96694ec51419f9534ada349438ea649ede76ee091a9e57dd31c22",
+      "size": 43407471
+    },
+    "node": {
+      "file": "node-v26.15.1-esbuild-0.28.2-linux-x64-atomic-5d56a4356945d72d0279f4c3.tar.gz",
+      "sha256": "5d56a4356945d72d0279f4c3639103a393dd7d19750bddb0033239e29a54c8bf",
+      "size": 56719151
+    },
+    "pi-env": {
+      "file": "pi-env-1.10.0-build.202612211633-linux-x64.tar.gz",
+      "sha256": "e2b0001a9c69326fdc62dcfbbf41bd8147928091185263be1d7495d945791b5b",
+      "size": 3232022
+    }
+  }
+}
