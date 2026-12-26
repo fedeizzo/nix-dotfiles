@@ -1,9 +1,9 @@
 {
-  flake.modules.nixos.crosspoint-sync = { config, ... }:
+  flake.modules.nixos.crosspoint-sync = { config, lib, pkgs, ... }:
     let
       port = 8091;
       stateDir = "/var/lib/crosspoint-sync";
-      uid = 972;
+      uid = 940;
     in
     {
       # KOReader-compatible sync server for CrossPoint and KOReader e-readers
@@ -25,6 +25,12 @@
         };
       };
 
+      # impermanence sets the owner only when it creates the directory; keep the data readable to
+      # the container user if the uid changes
+      systemd.services.docker-crosspoint-sync.serviceConfig.ExecStartPre = lib.mkBefore [
+        "${lib.getExe' pkgs.coreutils "chown"} -R ${toString uid}:${toString uid} ${stateDir}"
+      ];
+
       networking.firewall.interfaces.docker0.allowedTCPPorts = [ config.services.calibre-web.listen.port ];
 
       # Encrypts the logins of linked services: changing it makes the saved ones unreadable
@@ -37,12 +43,12 @@
         restartUnits = [ "docker-crosspoint-sync.service" ];
       };
 
-      users.users.crosspoint-sync = {
+      users.users.crosspoint = {
         inherit uid;
         isSystemUser = true;
-        group = "crosspoint-sync";
+        group = "crosspoint";
       };
-      users.groups.crosspoint-sync.gid = uid;
+      users.groups.crosspoint.gid = uid;
 
       fi.services = [
         {
@@ -55,8 +61,8 @@
           toPersist = [
             {
               directory = stateDir;
-              user = "crosspoint-sync";
-              group = "crosspoint-sync";
+              user = "crosspoint";
+              group = "crosspoint";
               mode = "u=rwx,g=,o=";
             }
           ];
