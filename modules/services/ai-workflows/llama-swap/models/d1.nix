@@ -39,7 +39,8 @@
         capacities.mem = 4; # GiB of unified memory for the llama-swap capacity router: measured 3.0 GiB
         ttl = 600; # Unload after 10 minutes idle.
         timeouts.responseHeader = 600;
-        aliases = [ ];
+        aliases = [ "jev-latest" ]; # the only classifier ID Pi Roam lets us point here (pi-roam.n.nix)
+        useModelName = "d1"; # gufo refuses names it doesn't serve
       };
     };
 }

@@ -124,9 +124,19 @@ in
         };
         # Roam reads its own models.json, not pi's: give it the same llama-swap models, with their
         # context sizes. Keep the provider's name: saved sessions and defaults refer to it.
-        xdg.configFile."pi/server/default/models.json".text = builtins.toJSON {
-          providers.llama-fedeizzo = config.programs.pi-coding-agent.models.providers.llamaswap;
-        };
+        # Roam reads `models` as chat models only, and drops a whole custom provider if one of them
+        # is a classifier. Its classifiers are the built-in providers' own, with just the address
+        # changed: TypeSafe's `jev-latest` sent to llama-swap, where it is an alias of d1 (d1.nix).
+        xdg.configFile."pi/server/default/models.json".text =
+          let
+            inherit (config.programs.pi-coding-agent.models.providers) llamaswap;
+          in
+          builtins.toJSON {
+            providers.llama-fedeizzo = llamaswap // {
+              models = lib.filter (model: (model.type or "chat") == "chat") llamaswap.models;
+            };
+            providers.typesafe = { inherit (llamaswap) baseUrl apiKey; };
+          };
       };
 
       environment.systemPackages = [ package ]; # for the first sign-in
