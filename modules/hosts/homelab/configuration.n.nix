@@ -61,6 +61,7 @@
       inputs.self.modules.nixos.lemonade
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-models
+      inputs.self.modules.nixos.llama-swap-ds41-pair
       inputs.self.modules.nixos.logrotate
       inputs.self.modules.nixos.mcp
       # inputs.self.modules.nixos.n8n

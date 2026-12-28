@@ -38,15 +38,13 @@
       inputs.self.modules.nixos.fi-services
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-ds41
+      inputs.self.modules.nixos.llama-swap-ds41-pair
       inputs.self.modules.nixos.llama-swap-nemochonk
     ];
 
     # MemTotal is 126425 MiB with the current 2 GiB VRAM carve-out; leaves 4 GiB for the OS.
     # Recompute once the BIOS carve-out is 512 MiB (docs/backlog.md, "forge BIOS").
     fi.strix-halo.gpuMemoryMiB = 122329;
-
-    # Download only: no llama-swap entry serves it yet.
-    services.gufo-model-sync.models = [ "deepseek41-q2" ];
 
     hardware.gufo-usb4-rdma.address = "192.168.240.2/24";
     # Board is an AXB35-02 (the one usb4-h2h was written for); in gufo's verifiedBoards.

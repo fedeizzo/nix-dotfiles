@@ -10,11 +10,6 @@ keeps the stateful apps (postgres, nextcloud, paperless, authentik). Traefik on 
 single entry point and proxies the AI subdomains to forge, so each host has all its memory for its
 own job.
 
-### One model across two hosts (llama.cpp RPC)
-forge runs `rpc-server`, and llama-swap on homelab adds `--rpc forge:50052` to large models so
-their weights span both machines (for example, big MoE models at Q4). Use the direct USB4 link
-(`modules/system/hardware/usb4-rdma.n.nix`) rather than Ethernet.
-
 ### Failover between homelab and forge
 - A second blocky instance on forge keeps DNS up while homelab reboots.
 - Each host's Gatus monitors the other.

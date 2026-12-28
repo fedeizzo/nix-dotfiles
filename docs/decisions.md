@@ -79,6 +79,13 @@ can't work through them. If the tunnel is down, Deluge has no network instead of
 The rest of homelab doesn't use the VPN. The server is pinned: when NordVPN retires it, pick another
 one with the query in the module.
 
+## DeepSeek split over homelab and forge
+
+`ds4.1-pair` runs one half of the model on each host over USB4, so it stays in memory instead of
+streaming from the SSD (`modules/services/ai-workflows/llama-swap/models/ds41-pair.nix`). homelab's
+llama-swap starts both halves, because forge may not dial homelab. While it is loaded, neither host
+serves another local model. Deploy both hosts together: the halves must run the same gufo.
+
 ## Documentation as Markdown in the repository
 
 Docs are plain Markdown next to the code, read on GitHub or by agents, instead of a generated

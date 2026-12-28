@@ -4,9 +4,6 @@
     # homelab services (nextcloud, immich, postgres, ...).
     fi.llama-swap.memoryBudgetGiB = 108;
 
-    # Download only: no llama-swap entry serves it yet.
-    services.gufo-model-sync.models = [ "deepseek41-q2" ];
-
     # forge's llama-swap, reachable as `forge/<model>`; unqualified names stay local.
     # A chat model added to a peer list also needs the host in its `chatModels` entry (its file in
     # modules/services/ai-workflows/llama-swap/models/), which clients such as pi read.
