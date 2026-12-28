@@ -82,7 +82,8 @@ in
       services.llama-swap.settings.models.${name} = {
         cmd = "${withToken} ${serve}";
         env = [
-          "GPU_MAX_HW_QUEUES=1"
+          # Not the unit's 1: with one queue the pair decodes at 6 tokens/s instead of 50.
+          "GPU_MAX_HW_QUEUES=2"
           # libibverbs with the usb4_rdma provider; gufo's own rdma-core lacks it.
           "LD_LIBRARY_PATH=${lib.getLib config.hardware.thunderbolt-ibverbs.userspaceTools.package}/lib"
         ];
