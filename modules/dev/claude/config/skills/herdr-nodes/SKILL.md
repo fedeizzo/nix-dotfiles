@@ -54,6 +54,20 @@ Every node has `claude` on PATH. Repositories and files are **not** shared: a
 path on one machine means nothing on another. The default working folder on a
 remote node is that user's home (`/home/anvil`, `/home/titan`, `/home/mixer`).
 
+## Models on each node
+
+Models that `gufo-model-sync` keeps on each node, in `/var/lib/gufo/models/<model>`:
+
+@gufoModels@
+
+- Pick a node that already has the model. Large ones are over 300 GB: don't download or
+  copy one to another node unless the user asks.
+- The directory is read-only for you, and the daily sync deletes models that aren't declared for
+  the node. Keep your own downloads in your home.
+- The table is what each node is configured to have. A new model may not be downloaded yet: check
+  with `hc exec --on titan -- ls /var/lib/gufo/models/<model>`.
+- A model on disk is not loaded, and may not fit next to the ones that are.
+
 ## Commands
 
 ```sh

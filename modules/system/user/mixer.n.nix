@@ -21,6 +21,7 @@
           antigravity
           codex
           claude
+          herdr-nodes # only homelab's hc knows the other nodes (anvil, titan)
           cli-packages
           direnv
           jujutsu
@@ -42,8 +43,6 @@
         };
         programs.home-manager.enable = true;
         fi.collie.enable = true;
-        # Only homelab's hc knows the other nodes (anvil, titan): teach its Claude to use them.
-        programs.claude-code.skills.herdr-nodes = ../../dev/claude/config/skills/herdr-nodes;
 
         xdg.configFile."nixpkgs/config.nix".text = ''
           {
