@@ -7,6 +7,24 @@
       prowlarr = config.services.prowlarr.settings.server.port;
       deluge-web = config.services.deluge.web.port;
     };
+
+    calibreLibrary = config.services.calibre-web.options.calibreLibrary;
+    audiobooks = "/var/lib/audiobookshelf/data/Audiobooks";
+    booksInbox = "/var/lib/shelfmark/books";
+    importQueue = "/var/lib/shelfmark/import";
+    importFailed = "/var/lib/shelfmark/import-failed";
+
+    # Shelfmark runs this after each finished download, with the file, or with the destination
+    # directory when there are several. A rename makes the import see only complete files.
+    queueImport = pkgs.writeShellScript "shelfmark-queue-import" ''
+      shopt -s nullglob
+      case "$1" in
+        ${booksInbox}) files=(${booksInbox}/*) ;;
+        ${booksInbox}/*) files=("$1") ;;
+        *) exit 0 ;; # audiobooks stay where audiobookshelf reads them
+      esac
+      [ ''${#files[@]} -eq 0 ] || ${pkgs.coreutils}/bin/mv -f -- "''${files[@]}" ${importQueue}/
+    '';
   in
   {
 
@@ -60,12 +78,13 @@
       group = "calibre-server";
     };
 
-    # Book search and requests. Sources and download clients are set in its web UI.
+    # Book search and requests. Everything else is set in its web UI: a variable here locks its field.
     services.shelfmark = {
       enable = true;
       environment = {
-        INGEST_DIR = "/var/lib/shelfmark/books";
-        PROWLARR_URL = "http://127.0.0.1:${toString shelfmarkUpstreams.prowlarr}";
+        INGEST_DIR = booksInbox;
+        CUSTOM_SCRIPT = "${queueImport}";
+        CUSTOM_SCRIPT_PATH_MODE = "absolute";
         SOCKETIO_ALLOWED_ORIGINS = "https://shelfmark.fedeizzo.dev"; # else live updates are refused
       };
     };
@@ -83,10 +102,13 @@
           DynamicUser = lib.mkForce false;
           User = "calibre-server";
           Group = "calibre-server";
-          StateDirectory = lib.mkForce [ "shelfmark" "shelfmark/books" ];
+          StateDirectory = lib.mkForce [ "shelfmark" "shelfmark/books" "shelfmark/import" "shelfmark/import-failed" ];
           StateDirectoryMode = "0750";
-          inherit (config.systemd.services.deluged.serviceConfig)
-            NetworkNamespacePath BindReadOnlyPaths TemporaryFileSystem;
+          inherit (config.systemd.services.deluged.serviceConfig) NetworkNamespacePath TemporaryFileSystem;
+          ProtectHome = lib.mkForce "tmpfs"; # hides /home, except for Deluge's finished downloads
+          BindReadOnlyPaths = config.systemd.services.deluged.serviceConfig.BindReadOnlyPaths
+            ++ [ "/home/media/Downloads" ];
+          ReadWritePaths = [ audiobooks ];
         };
       };
       shelfmark-proxy = {
@@ -98,12 +120,47 @@
           DynamicUser = true;
         };
       };
+      # Adds the queued books to calibre-web's library. calibredb copies them and skips the ones the
+      # library has. What it can't add goes to import-failed, or the path unit would retry forever.
+      shelfmark-import = {
+        environment = { HOME = "/tmp"; CALIBRE_CONFIG_DIRECTORY = "/tmp/calibre"; };
+        script = ''
+          shopt -s nullglob
+          for book in ${importQueue}/*; do
+            out=$(${pkgs.calibre}/bin/calibredb add --recurse --with-library ${calibreLibrary} -- "$book" 2>&1) || true
+            echo "$out"
+            if [[ "$out" == *"Added book ids"* || "$out" == *"already exist in the database"* ]]; then
+              rm -rf -- "$book"
+            else
+              echo "not imported: $book"
+              mv -f -- "$book" ${importFailed}/
+            fi
+          done
+        '';
+        serviceConfig = {
+          Type = "oneshot";
+          User = "calibre-server";
+          Group = "calibre-server";
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateTmp = true;
+          PrivateNetwork = true;
+          NoNewPrivileges = true;
+          ReadWritePaths = [ calibreLibrary "/var/lib/shelfmark" ];
+        };
+      };
     } // lib.mapAttrs' (name: port: lib.nameValuePair "shelfmark-to-${name}" {
       serviceConfig = {
         ExecStart = "${socketProxyd} 127.0.0.1:${toString port}";
         DynamicUser = true;
       };
     }) shelfmarkUpstreams;
+
+    systemd.paths.shelfmark-import = {
+      wantedBy = [ "multi-user.target" ];
+      pathConfig.DirectoryNotEmpty = importQueue;
+    };
+    systemd.tmpfiles.rules = [ "d ${audiobooks} 0755 calibre-server calibre-server -" ];
 
     systemd.sockets = {
       shelfmark-proxy = {
