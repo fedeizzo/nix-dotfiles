@@ -26,8 +26,9 @@ system from any other OS booted on the machine. Next step: lanzaboote (Secure Bo
 bound to PCR 7 plus 11 or a signed PCR policy.
 
 ### forge BIOS
-Set the iGPU UMA frame buffer to the minimum, as on homelab. `amdgpu.gttsize` already lets the GPU
-use up to 124 GiB dynamically; a 64 GB carve-out only hides that memory from the OS.
+Set the iGPU UMA frame buffer from 2 GiB to the minimum (512 MiB), as on homelab and kronos.
+`amdgpu.gttsize` already lets the GPU use almost all RAM dynamically; the carve-out only hides
+memory from the OS. Then set `fi.strix-halo.gpuMemoryMiB` to the new MemTotal minus 4096 MiB.
 
 ### Network map
 Add forge and kronos to nix-topology (`modules/system/nix/flake/topology.nix`), then regenerate

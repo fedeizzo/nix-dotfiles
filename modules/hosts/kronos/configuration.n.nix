@@ -39,9 +39,8 @@
       inputs.self.modules.nixos.llama-swap-nemochonk
     ];
 
-    # The OS sees ~188 GiB (512 MiB VRAM carve-out): give the iGPU 180 GiB,
-    # leaving ~8 GiB for the OS (gttsize=184320 MiB, pages_limit=47185920).
-    fi.strix-halo.gpuMemoryGiB = 180;
+    # MemTotal is 192385 MiB (512 MiB VRAM carve-out); leaves 4 GiB for the OS.
+    fi.strix-halo.gpuMemoryMiB = 188289;
     # llama-swap model budget: 187.9 GiB total, ~8 GiB left to the OS.
     fi.llama-swap.memoryBudgetGiB = 180;
 

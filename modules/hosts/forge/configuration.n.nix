@@ -41,6 +41,10 @@
       inputs.self.modules.nixos.llama-swap-nemochonk
     ];
 
+    # MemTotal is 126425 MiB with the current 2 GiB VRAM carve-out; leaves 4 GiB for the OS.
+    # Recompute once the BIOS carve-out is 512 MiB (docs/backlog.md, "forge BIOS").
+    fi.strix-halo.gpuMemoryMiB = 122329;
+
     # Download only: no llama-swap entry serves it yet.
     services.gufo-model-sync.models = [ "deepseek41-q2" ];
 

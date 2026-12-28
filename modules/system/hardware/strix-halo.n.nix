@@ -27,20 +27,20 @@
         environment.systemPackages = [ ryzen-smu ];
       })
 
+      # Host setup for gufo: https://gufo.blog/docs/development/install/host
       # GPU share of the unified memory, per host (boards ship with 128 or 192 GB).
       ({ config, lib, ... }:
         let
-          gib = config.fi.strix-halo.gpuMemoryGiB;
-          mib = gib * 1024;
+          mib = config.fi.strix-halo.gpuMemoryMiB;
         in
         {
-          options.fi.strix-halo.gpuMemoryGiB = lib.mkOption {
+          options.fi.strix-halo.gpuMemoryMiB = lib.mkOption {
             type = lib.types.ints.positive;
-            default = 124;
+            default = 123986; # homelab: MemTotal 128082 MiB
             description = ''
-              Unified memory the iGPU may use, in GiB. Sets `amdgpu.gttsize` (MiB)
-              and `ttm.pages_limit` (4 KiB pages) to the same size. Leave at least
-              4 GiB of the RAM the OS sees for the OS itself.
+              Unified memory the iGPU may use, in MiB. Sets `amdgpu.gttsize` (MiB)
+              and `ttm.pages_limit` (4 KiB pages) to the same size. Use MemTotal
+              (/proc/meminfo, less than the installed RAM) minus 4096 MiB for the OS.
             '';
           };
 
@@ -48,6 +48,17 @@
             "amdgpu.gttsize=${toString mib}" # Caps GPU unified memory
             "ttm.pages_limit=${toString (mib * 256)}" # Caps pinned memory; 256 × 4 KiB pages per MiB
           ];
+
+          # gufo pins its host buffers. With the default 8 MiB limit, GPU work can stall while the
+          # kernel compacts memory. Covers user sessions; services set LimitMEMLOCK themselves.
+          config.security.pam.loginLimits = [
+            { domain = "@render"; type = "-"; item = "memlock"; value = "unlimited"; }
+          ];
+
+          # Keep the NPU out of runtime suspend: waking it adds ~110 ms to the first request.
+          config.services.udev.extraRules = ''
+            ACTION=="add|bind", SUBSYSTEM=="pci", DRIVER=="amdxdna", ATTR{power/control}="on"
+          '';
         })
     ];
 
@@ -73,8 +84,7 @@
       kernelModules = [ "kvm-amd" ];
       kernelParams = [
         "nohibernate"
-        # amdgpu.gttsize / ttm.pages_limit come from fi.strix-halo.gpuMemoryGiB
-        # (default 124 GiB: 126976 MiB, 32505856 × 4 KiB pages; leaves 4 GiB for the OS on 128 GB boards).
+        # amdgpu.gttsize / ttm.pages_limit come from fi.strix-halo.gpuMemoryMiB.
         # "amd_iommu=off" # Disables IOMMU for lower latency
         "amd_iommu=on" # Required for XDNA / NPU SVA binding, required for NPU
         "iommu=pt"     # Passthrough mode for better performance, required for NPU
