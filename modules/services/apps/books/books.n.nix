@@ -66,6 +66,7 @@
       environment = {
         INGEST_DIR = "/var/lib/shelfmark/books";
         PROWLARR_URL = "http://127.0.0.1:${toString shelfmarkUpstreams.prowlarr}";
+        SOCKETIO_ALLOWED_ORIGINS = "https://shelfmark.fedeizzo.dev"; # else live updates are refused
       };
     };
     # Shelfmark shares Deluge's VPN network namespace (streaming.n.nix): without the tunnel it has no
