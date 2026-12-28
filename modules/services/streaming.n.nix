@@ -60,6 +60,86 @@
         dataDir = "/games/jellyfin/torrent";
       };
     };
+    # Deluge reaches the internet only through NordVPN. NordVPN's SOCKS5 proxies refuse UDP
+    # (trackers, DHT), so deluged runs in a network namespace whose only way out is a WireGuard
+    # tunnel (NordLynx is WireGuard). If the tunnel is down, deluged has no network.
+    sops.secrets.nordvpn-wg-private-key = {
+      sopsFile = ./streaming-homelab-secrets.yaml;
+      restartUnits = [ "deluge-vpn.service" ];
+    };
+
+    systemd.services.deluge-vpn = {
+      description = "Network namespace with a NordVPN WireGuard tunnel for Deluge";
+      after = [ "network.target" ];
+      wantedBy = [ "multi-user.target" ];
+      # restart, not stop + start: only a restart brings deluged back up as well
+      stopIfChanged = false;
+      path = [ pkgs.iproute2 pkgs.wireguard-tools ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      # nl1312.nordvpn.com. To pick another server (`station` and `public_key`):
+      # https://api.nordvpn.com/v1/servers/recommendations?filters[servers_technologies][identifier]=wireguard_udp
+      script = ''
+        ip netns del deluge 2>/dev/null || true
+        ip link del wg-deluge 2>/dev/null || true
+
+        ip netns add deluge
+        ip -n deluge link set lo up
+
+        # Created in the host namespace, then moved: the encrypted packets keep using the host network.
+        ip link add wg-deluge mtu 1420 type wireguard
+        wg set wg-deluge \
+          private-key ${config.sops.secrets.nordvpn-wg-private-key.path} \
+          peer h6lOGo5QjV9zDnUYRPhrLb/RDluKcF+pMnNa29AI5DI= \
+          endpoint 186.247.79.7:51820 \
+          allowed-ips 0.0.0.0/0 \
+          persistent-keepalive 25
+        ip link set wg-deluge netns deluge
+        ip -n deluge addr add 10.5.0.2/32 dev wg-deluge
+        ip -n deluge link set wg-deluge up
+        ip -n deluge route add default dev wg-deluge
+      '';
+      postStop = ''
+        ip netns del deluge 2>/dev/null || true
+        ip link del wg-deluge 2>/dev/null || true
+      '';
+    };
+
+    systemd.services.deluged = {
+      bindsTo = [ "deluge-vpn.service" ];
+      after = [ "deluge-vpn.service" ];
+      stopIfChanged = false; # restart also restarts delugeweb, which requires deluged
+      serviceConfig = {
+        NetworkNamespacePath = "/run/netns/deluge";
+        # NordVPN's DNS, through the tunnel. Hiding /run removes the nscd socket: lookups through
+        # it would be made by the host, outside the tunnel.
+        BindReadOnlyPaths = [
+          "${pkgs.writeText "deluge-resolv.conf" ''
+            nameserver 103.86.96.100
+            nameserver 103.86.99.100
+          ''}:/etc/resolv.conf"
+        ];
+        TemporaryFileSystem = [ "/run" ];
+      };
+    };
+
+    # delugeweb stays in the host namespace: forward its connection to the daemon's loopback.
+    systemd.sockets.deluged-proxy = {
+      wantedBy = [ "sockets.target" ];
+      listenStreams = [ "127.0.0.1:58846" ];
+    };
+    systemd.services.deluged-proxy = {
+      bindsTo = [ "deluge-vpn.service" ];
+      after = [ "deluge-vpn.service" ];
+      serviceConfig = {
+        ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd 127.0.0.1:58846";
+        NetworkNamespacePath = "/run/netns/deluge";
+        DynamicUser = true;
+      };
+    };
+
     systemd.services.sonarr.serviceConfig.ProtectHome = lib.mkForce false;
     systemd.services.radarr.serviceConfig.ProtectHome = lib.mkForce false;
     # seerr's scheduler replays every missed run after a forward clock jump
