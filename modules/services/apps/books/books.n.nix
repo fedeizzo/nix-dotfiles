@@ -86,7 +86,31 @@
         CUSTOM_SCRIPT = "${queueImport}";
         CUSTOM_SCRIPT_PATH_MODE = "absolute";
         SOCKETIO_ALLOWED_ORIGINS = "https://shelfmark.fedeizzo.dev"; # else live updates are refused
+
+        # Login with Authentik (application slug: shelfmark, redirect URI
+        # https://shelfmark.fedeizzo.dev/api/auth/oidc/callback). The client ID and secret are in shelfmark.env.
+        AUTH_METHOD = "oidc";
+        DISABLE_LOCAL_AUTH = "true"; # else OIDC needs a local admin account first
+        OIDC_AUTO_REDIRECT = "true";
+        OIDC_DISCOVERY_URL = "https://auth.fedeizzo.dev/application/o/shelfmark/.well-known/openid-configuration";
+        OIDC_USE_ADMIN_GROUP = "true";
+        OIDC_ADMIN_GROUP = "authentik Admins";
       };
+    };
+    sops.secrets.shelfmark-oidc-client-id = {
+      sopsFile = ./shelfmark-homelab-secrets.yaml;
+      key = "oidc-client-id";
+    };
+    sops.secrets.shelfmark-oidc-client-secret = {
+      sopsFile = ./shelfmark-homelab-secrets.yaml;
+      key = "oidc-client-secret";
+    };
+    sops.templates."shelfmark.env" = {
+      content = ''
+        OIDC_CLIENT_ID=${config.sops.placeholder.shelfmark-oidc-client-id}
+        OIDC_CLIENT_SECRET=${config.sops.placeholder.shelfmark-oidc-client-secret}
+      '';
+      restartUnits = [ "shelfmark.service" ];
     };
     # Shelfmark shares Deluge's VPN network namespace (streaming.n.nix): without the tunnel it has no
     # network. The namespace has its own loopback, so socket proxies carry Traefik's connections in,
@@ -109,6 +133,7 @@
           BindReadOnlyPaths = config.systemd.services.deluged.serviceConfig.BindReadOnlyPaths
             ++ [ "/home/media/Downloads" ];
           ReadWritePaths = [ audiobooks ];
+          EnvironmentFile = [ config.sops.templates."shelfmark.env".path ];
         };
       };
       shelfmark-proxy = {
@@ -270,7 +295,7 @@
         name = "shelfmark";
         port = lib.toInt config.services.shelfmark.environment.FLASK_PORT;
         dashboardSection = "Media";
-        authType = "proxy"; # it starts without a login of its own
+        # No authType: shelfmark logs in with Authentik itself.
         toPersist = [
           {
             directory = "/var/lib/shelfmark";
