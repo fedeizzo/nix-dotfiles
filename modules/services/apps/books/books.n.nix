@@ -8,6 +8,27 @@
       deluge-web = config.services.deluge.web.port;
     };
 
+    # nixpkgs-unstable has 1.8.0. Drop this once nixpkgs has 1.9.1 or later.
+    shelfmark = pkgs.shelfmark.overrideAttrs (finalAttrs: prev: {
+      version = "1.9.1";
+      src = prev.src.override {
+        tag = "v${finalAttrs.version}";
+        hash = "sha256-igIsOlDLcJ5jlfgDFIYYGjg2z7xMJ0erxW9T3P+W1/M=";
+      };
+      pythonPath = prev.pythonPath ++ [ pkgs.python314Packages.socksio ];
+      installPhase = lib.replaceStrings [ "${prev.passthru.frontend}" ] [ "${finalAttrs.passthru.frontend}" ] prev.installPhase;
+      passthru = prev.passthru // {
+        frontend = prev.passthru.frontend.overrideAttrs (frontendPrev: {
+          inherit (finalAttrs) version src;
+          npmDepsHash = "sha256-fnb/mIhhlS5ZGMQC9etE6jiNEOSIIy5RPXiroLR+4dw=";
+          npmDeps = frontendPrev.npmDeps.overrideAttrs {
+            inherit (finalAttrs) src;
+            outputHash = "sha256-fnb/mIhhlS5ZGMQC9etE6jiNEOSIIy5RPXiroLR+4dw=";
+          };
+        });
+      };
+    });
+
     calibreLibrary = config.services.calibre-web.options.calibreLibrary;
     audiobooks = "/var/lib/audiobookshelf/data/Audiobooks";
     booksInbox = "/var/lib/shelfmark/books";
@@ -81,11 +102,15 @@
     # Book search and requests. Everything else is set in its web UI: a variable here locks its field.
     services.shelfmark = {
       enable = true;
+      package = shelfmark;
       environment = {
         INGEST_DIR = booksInbox;
         CUSTOM_SCRIPT = "${queueImport}";
         CUSTOM_SCRIPT_PATH_MODE = "absolute";
         SOCKETIO_ALLOWED_ORIGINS = "https://shelfmark.fedeizzo.dev"; # else live updates are refused
+        # Open browser tabs hold a live connection. gunicorn waits 30s for them by default, which is
+        # also when systemd kills the service.
+        GUNICORN_CMD_ARGS = "--graceful-timeout 5";
 
         # Login with Authentik (application slug: shelfmark, redirect URI
         # https://shelfmark.fedeizzo.dev/api/auth/oidc/callback). The client ID and secret are in shelfmark.env.
@@ -294,7 +319,8 @@
       {
         name = "shelfmark";
         port = lib.toInt config.services.shelfmark.environment.FLASK_PORT;
-        dashboardSection = "Media";
+        isExposed = true;
+        dashboardSection = "Exposed media";
         # No authType: shelfmark logs in with Authentik itself.
         toPersist = [
           {
