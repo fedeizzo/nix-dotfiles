@@ -51,6 +51,21 @@
       group = "calibre-server";
     };
 
+    # Book search and requests. Sources and download clients are set in its web UI.
+    services.shelfmark = {
+      enable = true;
+      environment.INGEST_DIR = "/var/lib/shelfmark/books";
+    };
+    # A fixed user instead of the module's DynamicUser: the state directory is persisted, and the
+    # books it writes have to be readable by calibre-web and audiobookshelf.
+    systemd.services.shelfmark.serviceConfig = {
+      DynamicUser = lib.mkForce false;
+      User = "calibre-server";
+      Group = "calibre-server";
+      StateDirectory = lib.mkForce [ "shelfmark" "shelfmark/books" ];
+      StateDirectoryMode = "0750";
+    };
+
     # OCI Containers
     virtualisation.oci-containers.containers = {
 
@@ -137,6 +152,23 @@
         ];
         toBackup = [
           "/persist/var/lib/audiobookshelf"
+        ];
+      }
+      {
+        name = "shelfmark";
+        port = lib.toInt config.services.shelfmark.environment.FLASK_PORT;
+        dashboardSection = "Media";
+        authType = "proxy"; # it starts without a login of its own
+        toPersist = [
+          {
+            directory = "/var/lib/shelfmark";
+            user = "calibre-server";
+            group = "calibre-server";
+            mode = "u=rwx,g=rx,o=";
+          }
+        ];
+        toBackup = [
+          "/persist/var/lib/shelfmark"
         ];
       }
       {
