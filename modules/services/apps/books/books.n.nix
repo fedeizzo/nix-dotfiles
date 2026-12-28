@@ -1,5 +1,14 @@
 {
-  flake.modules.nixos.books = { config, lib, pkgs, ... }: {
+  flake.modules.nixos.books = { config, lib, pkgs, ... }:
+  let
+    socketProxyd = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd";
+    shelfmarkPort = config.services.shelfmark.environment.FLASK_PORT;
+    shelfmarkUpstreams = {
+      prowlarr = config.services.prowlarr.settings.server.port;
+      deluge-web = config.services.deluge.web.port;
+    };
+  in
+  {
 
     # Calibre-web
     services.calibre-web = {
@@ -54,17 +63,62 @@
     # Book search and requests. Sources and download clients are set in its web UI.
     services.shelfmark = {
       enable = true;
-      environment.INGEST_DIR = "/var/lib/shelfmark/books";
+      environment = {
+        INGEST_DIR = "/var/lib/shelfmark/books";
+        PROWLARR_URL = "http://127.0.0.1:${toString shelfmarkUpstreams.prowlarr}";
+      };
     };
-    # A fixed user instead of the module's DynamicUser: the state directory is persisted, and the
-    # books it writes have to be readable by calibre-web and audiobookshelf.
-    systemd.services.shelfmark.serviceConfig = {
-      DynamicUser = lib.mkForce false;
-      User = "calibre-server";
-      Group = "calibre-server";
-      StateDirectory = lib.mkForce [ "shelfmark" "shelfmark/books" ];
-      StateDirectoryMode = "0750";
-    };
+    # Shelfmark shares Deluge's VPN network namespace (streaming.n.nix): without the tunnel it has no
+    # network. The namespace has its own loopback, so socket proxies carry Traefik's connections in,
+    # and shelfmark's connections to Prowlarr and Deluge's web UI out.
+    systemd.services = {
+      # A fixed user instead of the module's DynamicUser: the state directory is persisted, and the
+      # books it writes have to be readable by calibre-web and audiobookshelf.
+      shelfmark = {
+        bindsTo = [ "deluge-vpn.service" ];
+        after = [ "deluge-vpn.service" ];
+        requires = map (name: "shelfmark-to-${name}.socket") (lib.attrNames shelfmarkUpstreams);
+        serviceConfig = {
+          DynamicUser = lib.mkForce false;
+          User = "calibre-server";
+          Group = "calibre-server";
+          StateDirectory = lib.mkForce [ "shelfmark" "shelfmark/books" ];
+          StateDirectoryMode = "0750";
+          inherit (config.systemd.services.deluged.serviceConfig)
+            NetworkNamespacePath BindReadOnlyPaths TemporaryFileSystem;
+        };
+      };
+      shelfmark-proxy = {
+        bindsTo = [ "deluge-vpn.service" ];
+        after = [ "deluge-vpn.service" ];
+        serviceConfig = {
+          ExecStart = "${socketProxyd} 127.0.0.1:${shelfmarkPort}";
+          NetworkNamespacePath = "/run/netns/deluge";
+          DynamicUser = true;
+        };
+      };
+    } // lib.mapAttrs' (name: port: lib.nameValuePair "shelfmark-to-${name}" {
+      serviceConfig = {
+        ExecStart = "${socketProxyd} 127.0.0.1:${toString port}";
+        DynamicUser = true;
+      };
+    }) shelfmarkUpstreams;
+
+    systemd.sockets = {
+      shelfmark-proxy = {
+        wantedBy = [ "sockets.target" ];
+        listenStreams = [ "127.0.0.1:${shelfmarkPort}" ];
+      };
+    } // lib.mapAttrs' (name: port: lib.nameValuePair "shelfmark-to-${name}" {
+      bindsTo = [ "deluge-vpn.service" ];
+      after = [ "deluge-vpn.service" ];
+      before = [ "shelfmark.service" "shutdown.target" ];
+      conflicts = [ "shutdown.target" ];
+      # By default a socket starts before basic.target, so before the VPN can be up.
+      unitConfig.DefaultDependencies = false;
+      listenStreams = [ "127.0.0.1:${toString port}" ];
+      socketConfig.NetworkNamespacePath = "/run/netns/deluge"; # listens there, the proxy runs outside
+    }) shelfmarkUpstreams;
 
     # OCI Containers
     virtualisation.oci-containers.containers = {

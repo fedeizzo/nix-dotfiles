@@ -71,13 +71,14 @@ pointing at tailnet-only IPs. No host's DNS depends on tailscaled being up.
 The PiKVM stays on a separate hosted Tailscale tailnet, so it's reachable when homelab, and with it
 Headscale, is down.
 
-## Deluge in a VPN network namespace
+## Deluge and Shelfmark in a VPN network namespace
 
 `deluged` runs in its own network namespace, with a WireGuard tunnel to NordVPN as the only way out
 (`modules/services/streaming.n.nix`). NordVPN's SOCKS5 proxies refuse UDP, so UDP trackers and DHT
 can't work through them. If the tunnel is down, Deluge has no network instead of using the home IP.
-The rest of homelab doesn't use the VPN. The server is pinned: when NordVPN retires it, pick another
-one with the query in the module.
+Shelfmark shares the namespace (`modules/services/apps/books/books.n.nix`) and reaches Prowlarr and
+Deluge's web UI through socket proxies. The rest of homelab doesn't use the VPN. The server is
+pinned: when NordVPN retires it, pick another one with the query in the module.
 
 ## DeepSeek split over homelab and forge
 
