@@ -130,6 +130,8 @@
         };
         serviceConfig = {
           LimitMEMLOCK = "infinity"; # fastflowlm with npu support
+          # If the kernel's OOM killer acts before earlyoom (server.n.nix), it takes a model first.
+          OOMScoreAdjust = 500;
           SupplementaryGroups = [ "video" "render" ];
           CacheDirectory = "llama-swap";
         };

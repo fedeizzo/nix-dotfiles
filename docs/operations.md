@@ -68,6 +68,15 @@ Run `gen-flake` after adding or removing a `flake-file.inputs` line; don't edit 
   servers).
 - **Lost data or disk**: [homelab disaster recovery](../modules/hosts/homelab/DISASTER_RECOVERY.md).
 
+## Low memory
+
+On every server, `earlyoom` (`modules/system/server.n.nix`) kills one process when less than 768 MiB
+is available, the largest `gufo` first. See what it killed:
+
+```sh
+journalctl -u earlyoom | grep -i sending
+```
+
 ## Repository checks
 
 | Command | Does |

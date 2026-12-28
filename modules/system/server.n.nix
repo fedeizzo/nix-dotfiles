@@ -29,6 +29,25 @@
     # too late for early units (usb4-h2h's SMU message).
     boot.kernelParams = [ "nmi_watchdog=panic" "panic=10" ];
 
+    # Kill one process before the host runs out of memory: there is no swap, so it would stall
+    # first. systemd-oomd doesn't fit: it acts on cgroup memory, which leaves out the GPU's (GTT),
+    # most of what gufo uses. earlyoom watches MemAvailable, which GTT does lower.
+    services.earlyoom = {
+      enable = true;
+      # earlyoom takes the lower of this percentage and -M below: -M always wins here.
+      freeMemThreshold = 5;
+      extraArgs = [
+        # KiB available: SIGTERM below 768 MiB, SIGKILL below 384 MiB. Keep it under 1 GiB: gufo
+        # fills memory down to about that when it streams experts, and that is normal.
+        "-M" "786432,393216"
+        # The largest process, not the highest oom_score: that one is often a small user process
+        # (user sessions start at +200). RSS leaves out GTT too, so gufo gets a 3 GiB head start.
+        "--sort-by-rss"
+        "--prefer" "^[.]?gufo"
+        "--avoid" "^(systemd.*|sshd.*|postgres|tailscaled|headscale|traefik|blocky|dockerd|containerd)$"
+      ];
+    };
+
     nix = {
       gc = {
         automatic = true;
