@@ -137,10 +137,23 @@
       '';
       restartUnits = [ "shelfmark.service" ];
     };
+    # Native FlareSolverr inside Deluge's VPN namespace for Shelfmark, so cf_clearance cookies match
+    # Shelfmark's VPN exit IP (docker-flaresolverr stays on the host for Prowlarr).
+    services.flaresolverr.enable = true;
+
     # Shelfmark shares Deluge's VPN network namespace (streaming.n.nix): without the tunnel it has no
     # network. The namespace has its own loopback, so socket proxies carry Traefik's connections in,
     # and shelfmark's connections to Prowlarr and Deluge's web UI out.
     systemd.services = {
+      flaresolverr = {
+        bindsTo = [ "deluge-vpn.service" ];
+        after = [ "deluge-vpn.service" ];
+        environment.HOST = "127.0.0.1";
+        serviceConfig = {
+          inherit (config.systemd.services.deluged.serviceConfig) NetworkNamespacePath BindReadOnlyPaths;
+          InaccessiblePaths = [ "/run/nscd" ]; # use VPN resolv.conf without hiding RuntimeDirectory
+        };
+      };
       # A fixed user instead of the module's DynamicUser: the state directory is persisted, and the
       # books it writes have to be readable by calibre-web and audiobookshelf.
       shelfmark = {

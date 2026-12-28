@@ -76,8 +76,10 @@ Headscale, is down.
 `deluged` runs in its own network namespace, with a WireGuard tunnel to NordVPN as the only way out
 (`modules/services/streaming.n.nix`). NordVPN's SOCKS5 proxies refuse UDP, so UDP trackers and DHT
 can't work through them. If the tunnel is down, Deluge has no network instead of using the home IP.
-Shelfmark shares the namespace (`modules/services/apps/books/books.n.nix`) and reaches Prowlarr and
-Deluge's web UI through socket proxies. The rest of homelab doesn't use the VPN. The server is
+Shelfmark and its FlareSolverr instance share the namespace
+(`modules/services/apps/books/books.n.nix`) so Cloudflare cookies match the VPN exit IP; Shelfmark
+reaches Prowlarr and Deluge's web UI through socket proxies. The rest of homelab doesn't use the
+VPN. The server is
 pinned: when NordVPN retires it, pick another one with the query in the module.
 
 ## DeepSeek split over homelab and forge
