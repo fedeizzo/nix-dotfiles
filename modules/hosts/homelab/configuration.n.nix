@@ -68,13 +68,13 @@
       inputs.self.modules.nixos.net-worth
       inputs.self.modules.nixos.nextcloud
       inputs.self.modules.nixos.ntfy
-      inputs.self.modules.nixos.open-webui
+      # inputs.self.modules.nixos.open-webui
       inputs.self.modules.nixos.paperless
       inputs.self.modules.nixos.pi-roam
       inputs.self.modules.nixos.postgres
       inputs.self.modules.nixos.prometheus
       inputs.self.modules.nixos.searx
-      inputs.self.modules.nixos.sparkyfitness
+      # inputs.self.modules.nixos.sparkyfitness
       inputs.self.modules.nixos.streaming
       inputs.self.modules.nixos.traefik
       inputs.self.modules.nixos.outline
