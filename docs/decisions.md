@@ -90,7 +90,7 @@ llama-swap starts both halves, because forge may not dial homelab. While it is l
 serves another local model. Deploy both hosts together: the halves must run the same gufo.
 
 `ds4.1-pair-uncensored` is the same running model with a LoRA adapter applied per request, not a
-second model, so it needs no more memory than the adapter (0.5 GB) and no reload.
+second model, so it needs only the adapter's few MB of memory and no reload.
 
 ## Documentation as Markdown in the repository
 

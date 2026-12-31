@@ -54,7 +54,7 @@ in
           "--served-model-name" uncensored
           "--mmproj" "${modelDir}/mmproj-BF16.gguf"
           # The ID gufo gives the adapter below. Requests get the stock model unless they ask for it.
-          "--lora" "deepseek-v4.1-flash-1214-uncensored-lora"
+          "--lora" "abliteration-lora"
           "--lora-init-without-apply"
           # The prompt cache leaves 5 GiB free. Its size stays automatic: rank 0 sizes it from the
           # host with less room.
@@ -82,7 +82,7 @@ in
     {
       services.gufo-model-sync.models = [
         "deepseek41-q2"
-        "https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/tree/main/lora"
+        "https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/main/abliteration-lora.gguf"
       ];
 
       sops.secrets.gufo-pair-token = {
@@ -107,7 +107,8 @@ in
         capacities.mem = config.fi.llama-swap.memoryBudgetGiB;
         evict_cost = 50;
         timeouts.responseHeader = 600;
-        # At scale 2 the thinking falls apart.
+        # Scale 1 is the full edit. It works on any 1214 quant; AtomicChat's adapter still refused
+        # with thinking on.
         filters.setParamsByID.${uncensored}.lora = [ { id = 0; scale = 1; } ];
       } // (if isRank0 then {
         checkEndpoint = "/ready";
