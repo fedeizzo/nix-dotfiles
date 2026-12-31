@@ -11,10 +11,12 @@
 # adapter at scale 0, and llama-swap adds `lora` to requests for that name. Switching between the two
 # names loads nothing. gufo ignores `lora` on /v1/messages, so use an OpenAI endpoint.
 #
+# Disabled: the LoRA adapter and the uncensored model variation are commented out below.
+#
 # The ranks refuse to pair when their options, model files or gufo builds differ: deploy both hosts.
 let
   name = "ds4.1-pair";
-  uncensored = "${name}-uncensored";
+  # uncensored = "${name}-uncensored";
   context = 524288;
   chatModel = {
     inherit context;
@@ -26,7 +28,7 @@ in
 {
   chatModels = {
     ${name} = chatModel;
-    ${uncensored} = chatModel;
+    # ${uncensored} = chatModel;
   };
 
   flake.modules.nixos.llama-swap-ds41-pair = { inputs, pkgs, lib, config, hostname, ... }:
@@ -51,11 +53,11 @@ in
         maxTokens = 8192;
 
         extraArgs = [
-          "--served-model-name" uncensored
+          # "--served-model-name" uncensored
           "--mmproj" "${modelDir}/mmproj-BF16.gguf"
           # The ID gufo gives the adapter below. Requests get the stock model unless they ask for it.
-          "--lora" "abliteration-lora"
-          "--lora-init-without-apply"
+          # "--lora" "abliteration-lora"
+          # "--lora-init-without-apply"
           # The prompt cache leaves 5 GiB free. Its size stays automatic: rank 0 sizes it from the
           # host with less room.
           "--cache-ram-reserve-bytes" "5368709120"
@@ -82,7 +84,7 @@ in
     {
       services.gufo-model-sync.models = [
         "deepseek41-q2"
-        "https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/main/abliteration-lora.gguf"
+        # "https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/main/abliteration-lora.gguf"
       ];
 
       sops.secrets.gufo-pair-token = {
@@ -109,7 +111,7 @@ in
         timeouts.responseHeader = 600;
         # Scale 1 is the full edit. It works on any 1214 quant; AtomicChat's adapter still refused
         # with thinking on.
-        filters.setParamsByID.${uncensored}.lora = [ { id = 0; scale = 1; } ];
+        # filters.setParamsByID.${uncensored}.lora = [ { id = 0; scale = 1; } ];
       } // (if isRank0 then {
         checkEndpoint = "/ready";
         ttl = 0; # homelab's ttl stops rank 1, which stops this rank
