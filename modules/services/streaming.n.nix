@@ -204,14 +204,14 @@
         dashboardSection = "Exposed media";
         toPersist = [
           {
-            directory = "/var/lib/private/jellyseerr";
+            directory = "/var/lib/private/seerr";
             user = "jellyseerr";
             group = "jellyseerr";
             mode = "u=rwx,g=rx,o=rx";
           }
         ];
         toBackup = [
-          "/persist/var/lib/private/jellyseerr"
+          "/persist/var/lib/private/seerr"
         ];
       }
       {
