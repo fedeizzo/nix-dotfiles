@@ -7,17 +7,26 @@
 # - forge's `cmd` is rank 0, which serves HTTP. When either rank exits, the other one exits too.
 # homelab may dial forge but not the reverse (headscale.n.nix), so forge can't start the pair.
 #
+# `ds4.1-pair-uncensored` is the same process with a LoRA adapter turned on: the server registers the
+# adapter at scale 0, and llama-swap adds `lora` to requests for that name. Switching between the two
+# names loads nothing. gufo ignores `lora` on /v1/messages, so use an OpenAI endpoint.
+#
 # The ranks refuse to pair when their options, model files or gufo builds differ: deploy both hosts.
 let
   name = "ds4.1-pair";
+  uncensored = "${name}-uncensored";
   context = 524288;
-in
-{
-  chatModels.${name} = {
+  chatModel = {
     inherit context;
     hosts = [ "homelab" ];
     images = true;
     efforts = { xhigh = "high"; max = "high"; };
+  };
+in
+{
+  chatModels = {
+    ${name} = chatModel;
+    ${uncensored} = chatModel;
   };
 
   flake.modules.nixos.llama-swap-ds41-pair = { inputs, pkgs, lib, config, hostname, ... }:
@@ -42,7 +51,11 @@ in
         maxTokens = 8192;
 
         extraArgs = [
+          "--served-model-name" uncensored
           "--mmproj" "${modelDir}/mmproj-BF16.gguf"
+          # The ID gufo gives the adapter below. Requests get the stock model unless they ask for it.
+          "--lora" "deepseek-v4.1-flash-1214-uncensored-lora"
+          "--lora-init-without-apply"
           # The prompt cache leaves 5 GiB free. Its size stays automatic: rank 0 sizes it from the
           # host with less room.
           "--cache-ram-reserve-bytes" "5368709120"
@@ -67,7 +80,10 @@ in
       '';
     in
     {
-      services.gufo-model-sync.models = [ "deepseek41-q2" ];
+      services.gufo-model-sync.models = [
+        "deepseek41-q2"
+        "https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/tree/main/lora"
+      ];
 
       sops.secrets.gufo-pair-token = {
         sopsFile = ../gufo-pair-servers-secrets.yaml;
@@ -91,6 +107,8 @@ in
         capacities.mem = config.fi.llama-swap.memoryBudgetGiB;
         evict_cost = 50;
         timeouts.responseHeader = 600;
+        # At scale 2 the thinking falls apart.
+        filters.setParamsByID.${uncensored}.lora = [ { id = 0; scale = 1; } ];
       } // (if isRank0 then {
         checkEndpoint = "/ready";
         ttl = 0; # homelab's ttl stops rank 1, which stops this rank

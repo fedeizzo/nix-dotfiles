@@ -89,6 +89,9 @@ streaming from the SSD (`modules/services/ai-workflows/llama-swap/models/ds41-pa
 llama-swap starts both halves, because forge may not dial homelab. While it is loaded, neither host
 serves another local model. Deploy both hosts together: the halves must run the same gufo.
 
+`ds4.1-pair-uncensored` is the same running model with a LoRA adapter applied per request, not a
+second model, so it needs no more memory than the adapter (0.5 GB) and no reload.
+
 ## Documentation as Markdown in the repository
 
 Docs are plain Markdown next to the code, read on GitHub or by agents, instead of a generated
