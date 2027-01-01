@@ -4,22 +4,9 @@
 # gufo-model-sync; each ships its own DFlash2 drafter and image projector.
 let
   contexts = { q4 = 768000; q8 = 1048576; };
-in
-{
-  chatModels = {
-    "qwen4-35b-a3b" = {
-      context = contexts.q4;
-      hosts = [ "homelab" "kronos" ]; # not in the forge peer list
-      images = true;
-    };
-    "qwen4-35b-a3b-q8" = {
-      context = contexts.q8;
-      hosts = [ "homelab" "forge" "kronos" ];
-      images = true;
-    };
-  };
 
-  flake.modules.nixos.llama-swap-qwen4 = { inputs, pkgs, config, lib, ... }:
+  # NixOS module serving the variants in `names`.
+  mkModule = names: { inputs, pkgs, config, lib, ... }:
     let
       modelsDir = config.services.gufo-model-sync.directory;
 
@@ -73,9 +60,11 @@ in
           cacheArgs = [ "--cache-ram-reserve-bytes" "5368709120" ]; # prompt cache may use all free RAM but 5 GiB
         }; # measured 49.6 GiB with a 100k-token prompt; 59 GB of weights may page in
       };
+
+      served = lib.getAttrs names variants;
     in
     {
-      services.gufo-model-sync.models = lib.mapAttrsToList (_: v: v.gufoModel) variants;
+      services.gufo-model-sync.models = lib.mapAttrsToList (_: v: v.gufoModel) served;
       services.llama-swap.settings.models = lib.mapAttrs
         (name: v: {
           env = [ "GPU_MAX_HW_QUEUES=1" ];
@@ -87,6 +76,23 @@ in
           timeouts.responseHeader = 600;
           aliases = [ ];
         })
-        variants;
+        served;
     };
+in
+{
+  chatModels = {
+    "qwen4-35b-a3b" = {
+      context = contexts.q4;
+      hosts = [ "homelab" "kronos" ]; # not in the forge peer list
+      images = true;
+    };
+    "qwen4-35b-a3b-q8" = {
+      context = contexts.q8;
+      hosts = [ "forge" "kronos" ];
+      images = true;
+    };
+  };
+
+  flake.modules.nixos.llama-swap-qwen4 = mkModule [ "qwen4-35b-a3b" ];
+  flake.modules.nixos.llama-swap-qwen4-q8 = mkModule [ "qwen4-35b-a3b-q8" ]; # forge and kronos only
 }

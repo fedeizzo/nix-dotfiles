@@ -56,7 +56,8 @@ remote node is that user's home (`/home/anvil`, `/home/titan`, `/home/mixer`).
 
 ## Models on each node
 
-Models that `gufo-model-sync` keeps on each node, in `/var/lib/gufo/models/<model>`:
+Models that `gufo-model-sync` keeps on each node, in `/var/lib/gufo/models/<model>`
+(`/data/gufo/models/<model>` on homelab):
 
 @gufoModels@
 

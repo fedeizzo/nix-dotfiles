@@ -5,7 +5,7 @@ in
 {
   chatModels."qwen3.8-27b" = {
     inherit context;
-    hosts = [ "homelab" "forge" "kronos" ];
+    hosts = [ "forge" "kronos" ];
     efforts = { high = "xhigh"; max = "xhigh"; };
   };
 

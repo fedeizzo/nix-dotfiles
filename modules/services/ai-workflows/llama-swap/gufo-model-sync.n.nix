@@ -8,7 +8,7 @@
 # Each models/*.nix file declares its own services.gufo-model-sync.models
 # entry next to the llama-swap model that serves it.
 {
-  flake.modules.nixos.llama-swap-gufo-model-sync = { inputs, pkgs, ... }:
+  flake.modules.nixos.llama-swap-gufo-model-sync = { inputs, pkgs, config, ... }:
     {
       imports = [
         inputs.gufo.nixosModules.model-sync
@@ -48,7 +48,7 @@
       # grants it read access to the synchronized models.
       systemd.services.llama-swap.serviceConfig = {
         SupplementaryGroups = [ "gufo" ];
-        ReadOnlyPaths = [ "/var/lib/gufo/models" ];
+        ReadOnlyPaths = [ "-${config.services.gufo-model-sync.directory}" ];
       };
     };
 }

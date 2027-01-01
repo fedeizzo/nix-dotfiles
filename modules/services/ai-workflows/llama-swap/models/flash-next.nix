@@ -7,7 +7,7 @@ in
 {
   chatModels."qwen-flash" = {
     inherit context;
-    hosts = [ "homelab" "forge" "kronos" ];
+    hosts = [ "forge" "kronos" ];
     images = true;
     efforts = { high = "xhigh"; max = "xhigh"; };
   };

@@ -1,5 +1,17 @@
 {
-  flake.modules.nixos.homelab = {
+  flake.modules.nixos.homelab = { lib, pkgs, config, ... }: {
+    # The model store is on the second disk: it would fill most of the root file system.
+    services.gufo-model-sync.directory = "/data/gufo/models";
+
+    # /data mounts with nofail. Without the disk both services stay down, so that a sync
+    # never downloads the models onto the root file system.
+    systemd.services.llama-swap.unitConfig.RequiresMountsFor = [ "/data" ];
+    systemd.services.gufo-model-sync = {
+      unitConfig.RequiresMountsFor = [ "/data" ];
+      serviceConfig.ExecStartPre =
+        "+${lib.getExe' pkgs.coreutils "install"} -d -o gufo -g gufo -m 0750 /data/gufo ${config.services.gufo-model-sync.directory}";
+    };
+
     # llama-swap model budget: 125 GiB total, minus ~17 GiB for the OS and
     # homelab services (nextcloud, immich, postgres, ...).
     fi.llama-swap.memoryBudgetGiB = 108;

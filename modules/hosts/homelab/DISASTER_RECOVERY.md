@@ -135,7 +135,9 @@ Nothing is touched when that happens.
   `modules/hosts/homelab/system/disko.n.nix` (or disconnect the drive).
 - After `/persist` is restored (it contains `etc/luks/data.key`), re-add it and deploy.
   `/data` unlocks via `/etc/crypttab` and mounts with `nofail`.
-- It holds Loki's logs only (`/data/loki`, no backup). Loki stays down until `/data` is mounted.
+- It holds Loki's logs (`/data/loki`) and the gufo models (`/data/gufo/models`), neither backed up.
+  Loki, llama-swap and `gufo-model-sync` stay down until `/data` is mounted. On an empty disk, run
+  `systemctl start gufo-model-sync` to download the models again.
 - If the keyfile is lost, unlock with the fallback LUKS passphrase from Bitwarden.
 - On new hardware with no data disk, keep `disk.data` out of the config entirely.
 

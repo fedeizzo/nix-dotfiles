@@ -41,6 +41,9 @@
       inputs.self.modules.nixos.llama-swap-ds41
       inputs.self.modules.nixos.llama-swap-ds41-pair
       inputs.self.modules.nixos.llama-swap-nemochonk
+      inputs.self.modules.nixos.llama-swap-flash-next
+      inputs.self.modules.nixos.llama-swap-qwen27b
+      inputs.self.modules.nixos.llama-swap-qwen4-q8
     ];
 
     # MemTotal is 126425 MiB with the current 2 GiB VRAM carve-out; leaves 4 GiB for the OS.
