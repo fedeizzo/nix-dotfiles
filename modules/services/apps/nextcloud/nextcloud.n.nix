@@ -1,5 +1,29 @@
 {
   flake.modules.nixos.nextcloud = { config, lib, pkgs, pkgs-unstable, ... }:
+    let
+      # Must match the app store's notify_push app, which `occ upgrade` updates: the setup
+      # service fails on a mismatch. nixos-26.11 is still at 1.4.1; use pkgs.nextcloud-notify_push
+      # again once it has 1.5.1. Same source, hashes and features as nixpkgs' 1.5.1.
+      notify_push = pkgs.nextcloud-notify_push.overrideAttrs (finalAttrs: old: {
+        version = "1.5.1";
+        src = pkgs.fetchFromGitHub {
+          owner = "nextcloud";
+          repo = "notify_push";
+          tag = "v${finalAttrs.version}";
+          hash = "sha256-Cso6iCwwkH0lvQyFB56MnNE98Tke+xwvcKkiLE/bOdk=";
+        };
+        cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+          inherit (finalAttrs) src;
+          name = "notify_push-${finalAttrs.version}-vendor";
+          hash = "sha256-3L5x7FHxkSVojDU/6MouHIDxDki+0Kul1xlxdLpT+SE=";
+        };
+        nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ pkgs.cacert ];
+        cargoBuildNoDefaultFeatures = true;
+        cargoBuildFeatures = [ "systemd" ];
+        cargoCheckNoDefaultFeatures = true;
+        cargoCheckFeatures = [ "systemd" ];
+      });
+    in
     {
       # users.users.nextcloud.extraGroups = lib.mkIf config.services.nextcloud.enable [ "render" "users" "keys" ];
       services = {
@@ -38,7 +62,7 @@
           # push notification for nextcloud-client
           notify_push = {
             enable = true;
-            package = pkgs.nextcloud-notify_push;
+            package = notify_push;
             nextcloudUrl = "http://127.0.0.1:8180";
           };
 
@@ -52,8 +76,8 @@
           # apps are installed and updated from the app store only (store-apps).
           # The notify_push module adds its app to extraApps, but `occ upgrade`
           # reinstalls the app store copy too and the two collide, so drop the
-          # nix copy. Keep the store app version in line with the
-          # pkgs.nextcloud-notify_push daemon (both 1.4.1 on 26.05).
+          # nix copy. Keep the store app version in line with the notify_push daemon
+          # above (both 1.5.1).
           appstoreEnable = true;
           extraApps = lib.mkForce { };
           enableImagemagick = true;

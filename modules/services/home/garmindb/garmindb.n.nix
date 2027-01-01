@@ -48,7 +48,7 @@
     };
 
     systemd.timers.garmindb = {
-      enable = true;
+      enable = false; # with the service: a timer for a masked unit fails, and so does the deploy
       description = "Run garmindb";
       wantedBy = [ "timers.target" ];
       timerConfig = {

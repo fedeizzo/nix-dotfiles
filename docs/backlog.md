@@ -22,7 +22,7 @@ bound to PCR 7 plus 11 or a signed PCR policy.
 
 ### forge BIOS
 Set the iGPU UMA frame buffer from 2 GiB to the minimum (512 MiB), as on homelab and kronos.
-`amdgpu.gttsize` already lets the GPU use almost all RAM dynamically; the carve-out only hides
+`ttm.pages_limit` already lets the GPU use almost all RAM dynamically; the carve-out only hides
 memory from the OS. Then set `fi.strix-halo.gpuMemoryMiB` to the new MemTotal minus 4096 MiB.
 
 ### Network map

@@ -38,15 +38,14 @@
             type = lib.types.ints.positive;
             default = 123986; # homelab: MemTotal 128082 MiB
             description = ''
-              Unified memory the iGPU may use, in MiB. Sets `amdgpu.gttsize` (MiB)
-              and `ttm.pages_limit` (4 KiB pages) to the same size. Use MemTotal
+              Unified memory the iGPU may use, in MiB. Sets `ttm.pages_limit`
+              (4 KiB pages), which amdgpu also takes as its GTT size. Use MemTotal
               (/proc/meminfo, less than the installed RAM) minus 4096 MiB for the OS.
             '';
           };
 
           config.boot.kernelParams = [
-            "amdgpu.gttsize=${toString mib}" # Caps GPU unified memory
-            "ttm.pages_limit=${toString (mib * 256)}" # Caps pinned memory; 256 × 4 KiB pages per MiB
+            "ttm.pages_limit=${toString (mib * 256)}" # Caps GPU unified memory; 256 × 4 KiB pages per MiB
           ];
 
           # gufo pins its host buffers. With the default 8 MiB limit, GPU work can stall while the
@@ -84,7 +83,7 @@
       kernelModules = [ "kvm-amd" ];
       kernelParams = [
         "nohibernate"
-        # amdgpu.gttsize / ttm.pages_limit come from fi.strix-halo.gpuMemoryMiB.
+        # ttm.pages_limit comes from fi.strix-halo.gpuMemoryMiB.
         # "amd_iommu=off" # Disables IOMMU for lower latency
         "amd_iommu=on" # Required for XDNA / NPU SVA binding, required for NPU
         "iommu=pt"     # Passthrough mode for better performance, required for NPU
