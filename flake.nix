@@ -47,7 +47,7 @@
       url = "github:nozikov/herdr-usage-limits";
       flake = false;
     };
-    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.2";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.1.2";
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";

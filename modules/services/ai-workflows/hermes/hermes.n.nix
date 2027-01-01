@@ -3,7 +3,7 @@ let
   # The flake never passes a version, so Nix builds stamp 0.0.0 into install-stamp.json and
   # plugin installs fail their "needs Hermes >= x" check. The source can't supply it either:
   # pyproject.toml, uv.lock and package.json all say 0.0.0; the release lives only in git tags.
-  hermesVersion = "1.0.2";
+  hermesVersion = "1.1.2";
 in
 {
   # no nixpkgs follows: hermes pins its own nixpkgs (python family, uv2nix env)
@@ -78,23 +78,24 @@ in
           model = {
             provider = "custom";
             base_url = llamaSwap;
-            default = "kronos/nemochonk-nano"; # titan (kronos), via the homelab llama-swap peer
-            # llama-swap does not report the window; matches the qwen4 model definition
-            context_length = 1048576;
+            default = "ds4.1-pair"; # DeepSeek V4.1 split over homelab and forge
+            # llama-swap does not report the window; matches ds41-pair.nix
+            context_length = 524288;
           };
           # stale-stream deadline: without it Hermes waits 300s at most for the first token
-          # on prompts over 100k tokens, too short for nemochonk to prefill ~500k cold.
-          # Matches the 1800s responseHeader timeout of nemochonk in llama-swap.
+          # on prompts over 100k tokens, too short to load the pair (about 3 minutes) and prefill
+          # a long prompt cold. nemochonk may take up to its 1800s responseHeader timeout.
           providers.custom = {
             stale_timeout_seconds = 1800;
             request_timeout_seconds = 1800;
           };
-          # voice: lfm3-audio on the GPU through llama-swap's OpenAI audio endpoints.
+          # voice: lfm3-audio on the GPU through llama-swap's OpenAI audio endpoints. On kronos:
+          # a local model on homelab would unload ds4.1-pair, which takes all of its memory.
           # The `openai` STT provider takes its URL and key from the environment below.
           stt = {
             provider = "openai";
             openai = {
-              model = "lfm3-audio-asr-gpu"; # /v1/audio/transcriptions
+              model = "kronos/lfm3-audio-asr-gpu"; # /v1/audio/transcriptions
               timeout = 120; # cold start: llama-swap loads the model on first request
             };
           };
@@ -102,7 +103,7 @@ in
             provider = "openai";
             openai = {
               base_url = llamaSwap;
-              model = "lfm3-audio-tts-gpu"; # /v1/audio/speech
+              model = "kronos/lfm3-audio-tts-gpu"; # /v1/audio/speech
               voice = "female"; # built-in voices: female, male
             };
           };
