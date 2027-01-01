@@ -50,6 +50,8 @@
           }
           # Shared nix cache (harmonia) between all servers.
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:5000" ]; }
+          # Journals of every server to Loki on homelab (alloy.n.nix).
+          { src = [ "tag:server" ]; dst = [ "tag:homelab" ]; ip = [ "tcp:3100" ]; }
           # SSH between all servers: mixer, anvil and titan reach each other (see ssh-key.n.nix).
           { src = [ "tag:server" ]; dst = [ "tag:server" ]; ip = [ "tcp:22" ]; }
           # perftest QP exchange from forge to homelab, the USB4-linked pair: QP setup goes

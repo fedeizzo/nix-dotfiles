@@ -77,6 +77,19 @@ is available, the largest `gufo` first. See what it killed:
 journalctl -u earlyoom | grep -i sending
 ```
 
+## Logs
+
+Every server ships its journal to Loki on homelab (`modules/services/observability/loki/`), kept for
+30 days on `/data`. Kernel audit records are left out; read those with `journalctl _TRANSPORT=audit`
+on the host. Search the rest in Grafana (Explore, data source "Loki"), or on homelab:
+
+```sh
+logcli query --since=1h '{host="forge", unit="llama-swap.service"}'
+logcli query --since=24h '{level=~"error|crit|alert|emerg"}'
+```
+
+While homelab is down the other servers keep their logs in the local journal and send them later.
+
 ## Repository checks
 
 | Command | Does |

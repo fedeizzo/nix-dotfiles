@@ -135,6 +135,7 @@ Nothing is touched when that happens.
   `modules/hosts/homelab/system/disko.n.nix` (or disconnect the drive).
 - After `/persist` is restored (it contains `etc/luks/data.key`), re-add it and deploy.
   `/data` unlocks via `/etc/crypttab` and mounts with `nofail`.
+- It holds Loki's logs only (`/data/loki`, no backup). Loki stays down until `/data` is mounted.
 - If the keyfile is lost, unlock with the fallback LUKS passphrase from Bitwarden.
 - On new hardware with no data disk, keep `disk.data` out of the config entirely.
 
@@ -233,7 +234,7 @@ mv grafana.db grafana.db.corrupted
 systemctl restart grafana
 
 # 3. Reconfigure
-# - Re-add data sources (Prometheus, Loki, InfluxDB)
+# - Re-add data sources (Prometheus, InfluxDB); Loki is provisioned
 # - Re-import dashboards (if not provisioned)
 # - Recreate users/org settings
 ```

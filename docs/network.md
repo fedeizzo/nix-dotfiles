@@ -31,7 +31,7 @@ servers.
   (`modules/system/networking/tailscale.n.nix`); Android accepts routes by default.
 - The policy is default deny. Every grant is in `headscale.n.nix`: you reach SSH on the servers and
   DNS on homelab, and the llama-swap UI (`tcp:11435`) on forge and kronos; `tag:homelab` reaches everything on the other servers; servers reach each
-  other's harmonia (`tcp:5000`) and SSH.
+  other's harmonia (`tcp:5000`) and SSH, and Loki on homelab (`tcp:3100`).
 
 The hosted Tailscale tailnet is a separate rescue path to the PiKVM. Clients switch to it with
 `tailscale switch` only while homelab is down.
