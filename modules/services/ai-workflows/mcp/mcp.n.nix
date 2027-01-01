@@ -4,6 +4,7 @@
     let
       grafanaPort = config.services.grafana.settings.server.http_port;
       hassPort = config.services.home-assistant.config.http.server_port;
+      nextcloudPort = 8180; # nginx virtual host (nextcloud.n.nix)
     in
     {
       imports = [ inputs.self.modules.nixos.fi-mcp ];
@@ -74,6 +75,26 @@
           environment.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
           credentials.LUNCHMONEY_API_TOKEN = config.sops.secrets.mcp-lunchmoney-token.path;
         };
+
+        # Nextcloud calendars and tasks (CalDAV): list, create, update, complete, delete.
+        # Password: a Nextcloud app password, without file system access.
+        nextcloud = {
+          package = pkgs-unstable.callPackage ./caldav-mcp.package { };
+          port = 38106;
+          # no-send: events with attendees are read-only, since changing them emails people
+          args = [ "--access" "no-send" ];
+          network = "local";
+          localEndpoints = [{ address = "127.0.0.1"; port = nextcloudPort; }];
+          # Nextcloud only answers to its trusted domain: call it by name, on loopback. The
+          # server refuses plain http to a name unless told otherwise; it never leaves the host.
+          hosts."nextcloud.fedeizzo.dev" = "127.0.0.1";
+          environment = {
+            CALDAV_BASE_URL = "http://nextcloud.fedeizzo.dev:${toString nextcloudPort}/remote.php/dav";
+            CALDAV_ALLOW_INSECURE_HTTP = "true";
+            CALDAV_USERNAME = "fedeizzo";
+          };
+          credentials.CALDAV_PASSWORD = config.sops.secrets.mcp-nextcloud-password.path;
+        };
       };
 
       # Root-only: LoadCredential reads them as root before dropping to the service user.
@@ -100,6 +121,12 @@
         mode = "0400";
         sopsFile = ./mcp-homelab-secrets.yaml;
         restartUnits = [ "mcp-lunchmoney.service" ];
+      };
+      sops.secrets.mcp-nextcloud-password = {
+        format = "yaml";
+        mode = "0400";
+        sopsFile = ./mcp-homelab-secrets.yaml;
+        restartUnits = [ "mcp-nextcloud.service" ];
       };
     };
 }

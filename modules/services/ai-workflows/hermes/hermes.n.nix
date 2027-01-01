@@ -107,6 +107,8 @@ in
             };
           };
           toolsets = [ "all" ];
+          # Nextcloud calendar and tasks (mcp module). The other servers were added in the UI.
+          mcp_servers.nextcloud.url = "https://mcp.fedeizzo.dev/nextcloud/mcp";
           memory = {
             # long-term memory: the homelab hindsight server (see HINDSIGHT_* below). The
             # built-in stores stay on; the plugin mirrors their writes into the bank.

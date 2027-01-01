@@ -1,0 +1,28 @@
+{ lib
+, buildNpmPackage
+, fetchFromGitHub
+}:
+
+buildNpmPackage rec {
+  pname = "caldav-mcp";
+  version = "3.1.1";
+
+  src = fetchFromGitHub {
+    owner = "langmail";
+    repo = "caldav-mcp";
+    tag = "v${version}";
+    hash = "sha256-HDsYKCvloqHpKcZ6dTmw3NVHX4UPLGTiLLtpEHyyEjE=";
+  };
+
+  npmDepsHash = "sha256-KHSlVQXIWAZw57z19Ltpqo28fgZdG7ZgEYxZ/bYOgVA=";
+
+  # `prepare` installs git hooks
+  npmFlags = [ "--ignore-scripts" ];
+
+  meta = {
+    description = "CalDAV MCP server: calendar events and tasks";
+    homepage = "https://github.com/langmail/caldav-mcp";
+    license = lib.licenses.mit;
+    mainProgram = "caldav-mcp";
+  };
+}

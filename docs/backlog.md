@@ -77,7 +77,7 @@ the authorization server.
 Features to try (Open WebUI 0.11.4):
 
 - Tools and MCP: let models call homelab services (Home Assistant, Paperless, Outline, Nextcloud).
-- Calendar: bridge the Nextcloud calendar through a tool or MCP server (no CalDAV sync upstream).
+- Calendar: add the `nextcloud` MCP server (calendar and tasks, already used by Hermes).
 - Automations: scheduled prompts, for example a morning brief with web search.
 - Custom models, knowledge collections (embedded with `embeddinggemma-2`), skills and memories.
 - Hide non-chat models from the picker (`embeddinggemma-2`, ASR/TTS, image, `forge/*` peers).
