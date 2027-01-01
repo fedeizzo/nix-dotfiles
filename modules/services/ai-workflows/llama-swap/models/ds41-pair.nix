@@ -18,9 +18,11 @@ let
   name = "ds4.1-pair";
   # uncensored = "${name}-uncensored";
   context = 524288;
+  maxTokens = 65536;
   chatModel = {
     inherit context;
     hosts = [ "homelab" ];
+    inherit maxTokens;
     images = true;
     efforts = { xhigh = "high"; max = "high"; };
   };
@@ -49,8 +51,12 @@ in
         speculative = "dspark";
         dsparkModel = "${modelDir}/DeepSeek-V4.1-Flash-1214-DSpark-draft-Q2K-Q4K.gguf";
 
-        temperature = 0.0; # 0.0 to get DSpark on default requests
-        maxTokens = 8192;
+        # Sampling: DeepSeek's recommended values for the 1214 release. At temperature 0 a repeated
+        # passage tends to go on forever. Temperature alone is also gufo's fastest sampling with
+        # DSpark: top-p below 1, top-k or penalties take a slower path.
+        temperature = 1.0;
+        topP = 1.0;
+        inherit maxTokens; # thinking included; also ends a runaway answer
 
         extraArgs = [
           # "--served-model-name" uncensored

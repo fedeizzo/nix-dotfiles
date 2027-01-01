@@ -2,11 +2,13 @@
 # Routed experts stream from the SSD; forge and kronos only.
 let
   context = 131072;
+  maxTokens = 65536;
 in
 {
   chatModels."ds4.1" = {
     inherit context;
     hosts = [ "forge" "kronos" ];
+    inherit maxTokens;
     images = true;
     efforts = { xhigh = "high"; max = "high"; };
   };
@@ -33,10 +35,8 @@ in
         # Model
         servedModelName = "ds4.1";
         inherit context;
-        # sampled requests fall back to autoregressive decode. See gufo#232.
         speculative = "dspark";
         dsparkModel = "${modelsDir}/deepseek41/DeepSeek-V4.1-Flash-1214-DSpark-draft-Q2K-Q4K.gguf";
-        # draftTokens = 3;  # optional ceiling; model-owned adaptive width otherwise
 
         # Scheduling (all defaults)
         maxPending = 16;
@@ -46,18 +46,12 @@ in
         maxBufferedOutputBytes = 65536;
         maxBufferedOutputTotal = 262144;
 
-        # Sampling
-        temperature = 0.0; # 0.0 to get DSpark on default requests
-        maxTokens = 8192;
-        topP = 0.95;
-        topK = 0;
-        minP = 0.0;
-        minKeep = 0;
-        seed = -1;
-        repeatPenalty = 1.0;
-        repeatLastN = 64;
-        frequencyPenalty = 0.0;
-        presencePenalty = 0.0;
+        # Sampling: DeepSeek's recommended values for the 1214 release. At temperature 0 a repeated
+        # passage tends to go on forever. Temperature alone is also gufo's fastest sampling with
+        # DSpark: top-p below 1, top-k or penalties take a slower path.
+        temperature = 1.0;
+        topP = 1.0;
+        inherit maxTokens; # thinking included; also ends a runaway answer
 
         # Cache
         cacheDisk = "/var/cache/llama-swap/gufo-ds41";
