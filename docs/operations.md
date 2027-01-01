@@ -90,6 +90,16 @@ logcli query --since=24h '{level=~"error|crit|alert|emerg"}'
 
 While homelab is down the other servers keep their logs in the local journal and send them later.
 
+## Alerts
+
+Grafana watches the servers' metrics and logs and sends to the `alerts` topic on ntfy, like Gatus. The
+rules are in `modules/services/observability/grafana/alerts.n.nix`: failed units, restart loops,
+out-of-memory kills, amdgpu faults, disks over 95%, and a server that stops sending logs. Grafana and
+ntfy run on homelab, so nothing is sent while homelab is down.
+
+To silence one for a while, add a silence in Grafana (Alerting). To change one, edit the file: rules
+provisioned from it are read-only in Grafana.
+
 ## Repository checks
 
 | Command | Does |

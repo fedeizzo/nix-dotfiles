@@ -52,6 +52,7 @@
       inputs.self.modules.nixos.headscale
       inputs.self.modules.nixos.glance
       inputs.self.modules.nixos.grafana
+      inputs.self.modules.nixos.grafana-alerts
       inputs.self.modules.nixos.hass
       inputs.self.modules.nixos.hermes
       inputs.self.modules.nixos.hindsight
