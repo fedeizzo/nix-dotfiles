@@ -45,6 +45,7 @@
           pi
           misc
           nextcloud
+          ntfy-desktop
           ssh
           nix-registry
           solaar
