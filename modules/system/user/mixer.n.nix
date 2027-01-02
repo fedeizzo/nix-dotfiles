@@ -21,7 +21,7 @@
           antigravity
           codex
           claude
-          herdr-nodes # only homelab's hc knows the other nodes (anvil, titan)
+          herdr-nodes # homelab's hc knows anvil and titan
           cli-packages
           direnv
           jujutsu

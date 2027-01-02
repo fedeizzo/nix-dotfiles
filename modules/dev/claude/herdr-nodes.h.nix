@@ -1,11 +1,11 @@
 # The herdr-nodes skill, with the table of models on each node built from every host's
-# services.gufo-model-sync.models. homelab only (modules/system/user/mixer.n.nix): its hc is the
-# only one that knows the other nodes.
+# services.gufo-model-sync.models. Installed on homelab only
+# (modules/system/user/mixer.n.nix).
 {
   flake.modules.homeManager.herdr-nodes = { inputs, lib, ... }:
     let
       nodes = [
-        { host = "homelab"; name = "homelab"; }
+        { host = "homelab"; name = "mixer"; }
         { host = "forge"; name = "anvil"; }
         { host = "kronos"; name = "titan"; }
       ];

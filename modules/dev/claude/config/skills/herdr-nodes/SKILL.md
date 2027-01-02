@@ -1,28 +1,35 @@
 ---
 name: herdr-nodes
-description: Run jobs or start Claude sessions on the other nodes, anvil (forge) and titan (kronos), from homelab through herdr-core's `hc`. Only when the user explicitly asks to run, delegate or spawn something on another machine or node; never on Claude's own initiative.
+description: Run jobs or start Claude sessions on the other nodes, mixer (homelab), anvil (forge) and titan (kronos), through herdr-core's `hc`, as children of the current session. Only when the user explicitly asks to run, delegate or spawn something on another machine or node; never on Claude's own initiative.
 disable-model-invocation: true
 ---
 
 # Running work on other nodes with `hc`
 
 herdr-core (`hc`) runs programs in terminals that stay alive, here or on another
-machine. The user invoked this skill to move work off homelab: long builds,
+machine. The user invoked this skill to move work off this machine: long builds,
 tests, benchmarks, parallel jobs, or a whole Claude session working on its own.
 Spawn on other nodes only what the user asked for; don't start extra jobs or
 sessions there on your own.
+
+**Run `hc` directly in this session, never through `ssh <node> hc ...`.** `hc run`
+takes the parent from `$HC_TERMINAL_ID`, the terminal it runs in, and the parent
+can't be changed later. SSH doesn't pass that variable on, so a terminal started
+that way has no parent: it doesn't show in the Herdr window and can't tell this
+session when it finishes.
 
 ## The nodes
 
 | `--on` name | host | user | notes |
 |---|---|---|---|
-| (none: here) | homelab | mixer | main server, 32 cores, 125 GiB |
+| `mixer` (on homelab itself: no `--on`) | homelab | mixer | main server, 32 cores, 125 GiB |
 | `anvil` | forge | anvil | 32 cores, 123 GiB, AMD iGPU with unified memory; runs llama-swap models |
 | `titan` | kronos | titan | 32 cores, 187 GiB, Strix Halo iGPU with 180 GiB for the GPU; runs llama-swap models |
 
 Start with `hc machine ls`: it lists the names `--on` accepts and whether each
 is `connected`. A machine in any other state can't take work right now; tell the
-user instead of trying. anvil and titan know no machines themselves, so a session
+user instead of trying. The laptop (oven) knows all three nodes, homelab knows anvil
+and titan. anvil and titan know no machines themselves, so a session
 started there can't spawn further: give it all the work it needs.
 
 homelab and forge (anvil) are wired directly by two USB4 cables. For a job that
@@ -88,11 +95,12 @@ hc put titan/t7 ./input.tar                     # send a file beside a terminal
 - `--bg`: start it and return at once; without it `hc run` waits like a shell.
 - `--on <machine>`: where it runs; its address is `<machine>/tN`.
 - `--cwd <dir>`: working folder on that machine (default: its home).
-- `--name <n>`: unique name among live terminals, usable instead of the address.
+- `--name <n>`: unique name among live terminals. On another machine, use it with
+  the machine in front: `titan/bench`, not `bench`.
 - `--rm`: remove the terminal once it exits; leave it off when you need to read
   the output afterwards.
 - `--outlive-parent`: keep it running when this session ends. Without it, the
-  child ends with its parent.
+  child ends with its parent. It is still this session's child.
 - `--no-notify`: don't type notes about it into this terminal. By default `hc`
   types a note into the parent when the child finishes.
 - `--label k=v`: tag it, e.g. `--label task=bench`.
@@ -106,9 +114,22 @@ hc run --on titan --bg --outlive-parent --name titan-review \
   --cwd ~/src/project -- claude "Review the diff on branch X and write findings to REVIEW.md"
 ```
 
-Then use `hc wait titan-review`, `hc read titan-review`, or `hc file read --on
-titan ~/src/project/REVIEW.md`. The child records this terminal as its `parent`,
-so it shows up under this session in Herdr's session graph.
+Then check that it is a child of this session. This must print `true`:
+
+```sh
+hc get titan/titan-review --json | jq --arg me "$HC_TERMINAL_ID" '$me != "" and .parent == $me'
+```
+
+The child then shows under this session in the Herdr window, and `hc` types a note
+here when it finishes. If it prints `false`, the session was started outside this
+terminal (see the top of this page). Start it again from here: `hc kill` the one you
+started, then run the same `hc run` with `claude --resume <session-id>`, in the same
+`--cwd`. The id is the name of the newest file in
+`~/.claude/projects/<folder with - for />/` on that node. If `$HC_TERMINAL_ID` is
+empty, this session doesn't run in Herdr and can't have children: tell the user.
+
+Follow it with `hc wait titan/titan-review`, `hc read titan/titan-review`, or
+`hc file read --on titan ~/src/project/REVIEW.md`.
 
 Make sure the repository exists on that node first: check with `hc exec --on
 titan -- test -d ~/src/project`, or clone it there.
@@ -122,7 +143,7 @@ titan -- test -d ~/src/project`, or clone it there.
   other services depend on.
 - Prefer `--bg` plus `hc wait` over a foreground `hc run` for anything longer
   than a minute.
-- Report the address (`titan/t7`) or `--name` of everything you start, so the
+- Report the address (`titan/t7`) or name (`titan/bench`) of everything you start, so the
   user can follow or stop it.
 - Clean up: `hc rm <t>` for finished terminals you no longer need, unless you
   started them with `--rm`.
