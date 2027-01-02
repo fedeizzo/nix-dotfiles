@@ -32,7 +32,8 @@
                 service = service.name;
                 priority = 10;
                 # middlewares = lib.lists.optional (service.subdomain != "auth") "authentik";
-                middlewares = authHandlers."${service.authType}"
+                middlewares = lib.optional (!service.allowFraming) "frameOptions"
+                  ++ authHandlers."${service.authType}"
                   ++ lib.optional (service.pathPrefix != null) (stripPrefixName service);
               };
             }
@@ -71,6 +72,7 @@
             entryPoints = entryPointsOf service;
             rule = "(${lib.concatMapStringsSep " || " (h: "Host(`${h}`)") service.extraHosts}) && PathPrefix(`/outpost.goauthentik.io/`)";
             service = "authentik";
+            middlewares = [ "frameOptions" ];
             priority = 150;
           };
         })
@@ -250,14 +252,15 @@
               headers = {
                 browserXssFilter = true; # enables basic protection against reflected XSS
                 contentTypeNosniff = true; # tells browsers not to try to guess the content type
-                frameDeny = true; # prevent clickjacking
-                customFrameOptionsValue = "SAMEORIGIN"; # prevent clickjacking
                 stsIncludeSubdomains = true; # enforce strict HTTPS
                 stsPreload = true; # enforce strict HTTPS
                 stsSeconds = 31536000; # enforce strict HTTPS
                 customResponseHeaders = { server = ""; x-powered-by = ""; }; # remove some unnecessary info from the header
               };
             };
+            # Prevents clickjacking. Set per router, not in secHeaders: an entrypoint middleware sets
+            # its headers last, so a router could not opt out (fi.services.*.allowFraming).
+            frameOptions.headers.customFrameOptionsValue = "SAMEORIGIN";
             # wake-on-lan = {
             #   forwardAuth = {
             #     address = "http://127.0.0.1:35867/wake";
@@ -293,19 +296,20 @@
               entryPoints = [ "websecure" ] ++ lib.attrValues config.fi.tailnet.entrypointOf;
               rule = "HostRegexp(`{subdomain:[a-z0-9]+}.fedeizzo.dev`) && PathPrefix(`/outpost.goauthentik.io/`)";
               service = "authentik";
+              middlewares = [ "frameOptions" ];
               priority = 150;
             };
             traefik-dashboard = {
               rule = "Host(`traefik.fedeizzo.dev`)";
               entryPoints = [ ownerEntryPoint ];
               service = "api@internal";
-              middlewares = [ "authentik" ];
+              middlewares = [ "frameOptions" "authentik" ];
             };
             llm-provider = {
               rule = "Host(`llm.fedeizzo.dev`)";
               entryPoints = [ ownerEntryPoint ];
               service = "llm-provider";
-              middlewares = [ ];
+              middlewares = [ "frameOptions" ];
             };
           } // (routersGenerator reverseProxiedServices)
           // (outpostRoutersGenerator reverseProxiedServices);
@@ -333,10 +337,17 @@
         routers = config.services.traefik.dynamicConfigOptions.http.routers;
         # A router without entryPoints would attach to every entrypoint, tailnet ones included.
         noEntryPoints = lib.attrNames (lib.filterAttrs (_: r: (r.entryPoints or [ ]) == [ ]) routers);
+        framingAllowed = map (s: s.name) (builtins.filter (s: s.allowFraming) reverseProxiedServices);
+        noFrameOptions = lib.subtractLists framingAllowed
+          (lib.attrNames (lib.filterAttrs (_: r: !(lib.elem "frameOptions" (r.middlewares or [ ]))) routers));
       in
       [{
         assertion = noEntryPoints == [ ];
         message = "traefik: routers without explicit entryPoints (they would attach to every entrypoint): ${toString noEntryPoints}";
+      }
+      {
+        assertion = noFrameOptions == [ ];
+        message = "traefik: routers without the frameOptions middleware (any site could embed them): ${toString noFrameOptions}";
       }];
 
     users.users.traefik = {

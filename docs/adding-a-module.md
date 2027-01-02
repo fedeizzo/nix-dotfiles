@@ -61,6 +61,7 @@ fi.services = [
 | --- | --- | --- |
 | `isExposed` | `false` | `true`: reachable from the internet on `websecure`. `false`: tailnet only |
 | `authType` | `"none"` | `"proxy"`: Authentik forward auth. Use `"none"` only for services with their own login, or for API clients that can't follow a browser redirect |
+| `allowFraming` | `false` | `true`: Traefik sends no `X-Frame-Options`, so any site can embed the service in an iframe. Jellyfin needs it for its LG webOS app |
 | `groups` | `[ ]` | Tailnet groups, besides you, that may reach a non-exposed service (see [network](network.md#audiences)) |
 | `subdomain`, `pathPrefix`, `extraHosts` | name, none, none | Hostnames and paths the router answers on |
 | `toPersist` | `[ ]` | Directories kept across reboots (impermanence) |

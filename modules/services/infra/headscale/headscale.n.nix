@@ -132,7 +132,7 @@
             entryPoints = [ "websecure" ];
             rule = "Host(`headscale.fedeizzo.dev`) && (PathPrefix(`/api`) || PathPrefix(`/swagger`))";
             service = "headscale";
-            middlewares = [ "headscale-deny" ];
+            middlewares = [ "frameOptions" "headscale-deny" ];
             priority = 100;
           };
         };

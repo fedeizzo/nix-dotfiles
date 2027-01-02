@@ -184,6 +184,7 @@
         name = "jellyfin";
         port = 8096;
         isExposed = true;
+        allowFraming = true; # the LG webOS app loads the server in an iframe
         dashboardSection = "Exposed media";
         toPersist = [
           {

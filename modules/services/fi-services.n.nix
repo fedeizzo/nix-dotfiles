@@ -39,6 +39,8 @@
             default = lib.optional config.useDefaultDomain config.defaultHost ++ config.extraHosts;
           };
           authType = mkOption { type = (types.enum [ "proxy" "none" ]); default = "none"; };
+          # true: no X-Frame-Options, so any site can embed the service in an iframe (clickjacking risk)
+          allowFraming = mkOption { type = types.bool; default = false; };
           # Tailnet groups (besides the owner) allowed to use this non-exposed service. The set of
           # groups picks the service's audience IP (fi.tailnet.audiences, tailnet-access.n.nix).
           groups = mkOption { type = types.listOf types.str; default = [ ]; };
