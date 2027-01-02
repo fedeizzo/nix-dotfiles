@@ -4,13 +4,13 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  flake.modules.nixos.comin = { inputs, config, lib, pkgs, ... }: {
+  flake.modules.nixos.comin = { inputs, config, lib, pkgs, hostname, ... }: {
     imports = [ inputs.comin.nixosModules.comin ];
 
     services.comin = {
       enable = true;
       package = inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin;
-      hostname = "homelab";
+      inherit hostname;
       debug = false;
       evalTimeout = 600;
       buildTimeout = 7200;
@@ -23,11 +23,12 @@
           name = "origin";
           url = "https://github.com/fedeizzo/nix-dotfiles.git";
           branches = {
+            # Only tried: the rollback guard (rollback-guard.n.nix) makes a healthy system permanent.
+            # Same for the testing branch, testing-<host>.
             main = {
               name = "main";
-              operation = "switch";
+              operation = "test";
             };
-            testing.name = "";
           };
           poller.period = 60;
         }
@@ -45,6 +46,12 @@
         toPersist = [
           {
             directory = "/var/lib/comin";
+            user = "root";
+            group = "root";
+            mode = "u=rwx,g=,o=";
+          }
+          {
+            directory = "/var/lib/comin-guard";
             user = "root";
             group = "root";
             mode = "u=rwx,g=,o=";

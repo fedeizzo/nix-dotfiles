@@ -47,6 +47,82 @@ uses it. To build locally on purpose, pass `--builders ''` to `nixos-rebuild` or
 
 Servers also collect garbage daily, keeping 10 days (`modules/system/server.n.nix`).
 
+## Automatic deploys
+
+kronos runs [comin](https://github.com/nlewo/comin) (`modules/services/infra/comin/`): it polls
+GitHub every minute, then builds and activates its configuration from `main`.
+
+> **Warning:** whoever can push to `main` or `testing-kronos` gets root on kronos.
+
+comin only tries a new system; the previous one stays the boot default. The **rollback guard**
+(`rollback-guard.n.nix`, logic and tests in `comin-guard/`) then decides:
+
+- **Healthy within 5 minutes**: it becomes the boot default. Healthy means that
+  `fi.comin-guard.units` are active, no other unit has newly failed or keeps restarting, the internet and the tailnet
+  answer, and another server can log in to this one over SSH with the servers' shared key. Your own
+  key and root's are not tested.
+- **Unhealthy, or activation failed**: the host switches back, and reboots if that doesn't help.
+- **Unconfirmed or still switching after 15 minutes**: the host reboots into the previous system.
+- **comin died during the switch**: the host switches back within a minute or two.
+- **The commit doesn't evaluate or build**: nothing changes, and it counts as rejected. comin retries a
+  build, but an evaluation only after `systemctl restart comin` or a new commit.
+- **Confirmed, but it can't boot**: systemd-boot tries a new entry 3 times, then uses an older one.
+  A boot that hangs without resetting still needs a power cycle.
+
+> **Warning:** a new kernel only runs after a reboot, so the checks say nothing about it. If it boots
+> without a working network, nothing undoes it: reboot into a new kernel when you can reach the
+> boot menu.
+
+When a change can't be activated without a reboot, comin doesn't apply it. Deploy it with deploy-rs,
+activated on the next boot.
+
+A rejected system is not tried again; push a fix, or any change to kronos's configuration if the
+cause was elsewhere. With homelab down (it runs Headscale) a good system can be rejected too, and
+kronos reboots once. Rolling back doesn't undo data changes, such as a
+database migration.
+
+### Rollout order
+
+Servers that run comin take a commit one after the other, in the order of
+`fi.comin-guard.rolloutOrder`: kronos, forge, homelab. Each one waits until **all** the servers before
+it have confirmed that commit, or have nothing to change in it. There is no fixed delay. A newer
+commit replaces the one that waits.
+
+If a server rejects a commit, can't be reached, or is on its testing branch, the ones after it keep
+waiting. So they do when deploy-rs left it on something other than the last commit. To let one continue
+anyway, run `comin confirmation accept` on it, or deploy it with deploy-rs.
+
+To add a server, import `comin` in its configuration. The servers before it must already run comin.
+
+> **Warning:** on its first run comin always deploys the head of `main`. Push the change that adds it
+> before you deploy it with deploy-rs, or comin replaces it with a system without comin.
+
+### Commands
+
+| Command (on the host) | Does |
+| --- | --- |
+| `journalctl -u comin-guard-gate` | Shows which server a commit waits for |
+| `comin confirmation accept` | Deploys the waiting commit without waiting for the other servers |
+| `comin-guard status` | Shows the current, confirmed and last rejected system, with the reason |
+| `comin suspend`, `comin resume` | Stops and restarts automatic deploys. If `resume` says it isn't suspended (after a reboot), run both |
+| `touch /run/comin-guard/hold` | Stops the 15-minute reboot, for a manual `nixos-rebuild test`; remove it after |
+
+A rejected deploy keeps `comin-guard-rejected.service` failed, which Grafana reports through ntfy.
+For the details: `journalctl -t comin-guard`.
+
+comin ignores a force-push to `main` that isn't a fast-forward, without an alert.
+
+To try a change without `main`, push it to `testing-kronos`, on top of `main`. deploy-rs still works,
+until comin replaces what it deployed at the next push that changes kronos. Run `comin suspend` first
+to keep a manual deploy. If it changes the guard, run `systemctl restart comin` after it.
+
+After a change to the guard, or a NixOS update, run its VM tests (`vm-tests.nix`). They deploy
+broken systems to a virtual kronos, and need KVM:
+
+```sh
+nix build --no-link -L .#checks.x86_64-linux.comin-guard-{healthy,lockout,no-login,crash,crash-loop,interrupted,needs-reboot,hang,rollout}
+```
+
 ## Flake inputs
 
 `flake.nix` is generated: each module declares its inputs with `flake-file.inputs.<name>`.

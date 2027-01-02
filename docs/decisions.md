@@ -37,6 +37,17 @@ later deploy.
 Servers are deployed from the repository with deploy-rs, built on the target. Magic rollback undoes
 a change that cuts off SSH, so a bad network change doesn't need the console.
 
+## comin with our own rollback guard
+
+comin pulls from GitHub, so no CI holds a key to the servers, but it has no rollback. Running it with
+the `test` operation leaves the boot default alone until a health check passes, so even a reboot
+undoes a bad deploy. Cachix Deploy has a rollback, but puts a hosted service in control of root.
+
+Servers take a commit one at a time, each after the earlier ones are healthy: updating together, a
+broken Headscale on homelab would fail everyone's checks, and a fault the checks miss would hit all of
+them. The order follows health instead of a delay, because `main` changes several times a day. forge and
+homelab may run different gufo versions for the few minutes in between.
+
 ## sops-nix for secrets
 
 Secrets are encrypted in the repository next to the module that uses them, with one age key per

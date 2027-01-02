@@ -35,6 +35,7 @@
       inputs.self.modules.nixos.starship
 
       inputs.self.modules.nixos.fi-services
+      inputs.self.modules.nixos.comin
       inputs.self.modules.nixos.llama-swap
       inputs.self.modules.nixos.llama-swap-ds41
       inputs.self.modules.nixos.llama-swap-nemochonk
@@ -48,6 +49,8 @@
     fi.strix-halo.gpuMemoryMiB = 188289;
     # llama-swap model budget: 187.9 GiB total, ~8 GiB left to the OS.
     fi.llama-swap.memoryBudgetGiB = 180;
+
+    fi.comin-guard.units = [ "llama-swap.service" ];
 
     # Same limits as forge (mW), set through ryzen_smu: the SMU otherwise keeps the BIOS limits.
     systemd.services.ryzenadj-limits = {
